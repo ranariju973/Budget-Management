@@ -16,7 +16,7 @@ if (!supabaseUrl || !supabaseServiceKey) {
 }
 
 // Regular client (respects RLS)
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = createClient(supabaseUrl, supabaseAnonKey || supabaseServiceKey);
 
 // Admin client (bypasses RLS - use for server-side operations)
 const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {

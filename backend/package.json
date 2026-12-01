@@ -3,12 +3,14 @@
   "version": "1.0.0",
   "main": "server.js",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/finance.test.js tests/migration.test.js",
+    "test:legacy": "node tests/search.test.js",
+    "migrate:finance": "node scripts/apply-finance-migration.js"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +30,10 @@
     "node-cron": "^4.2.1",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "pg": "^8.23.1",
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.15"
   }
 }

@@ -1,0 +1,60 @@
+# FinKart manual finance rollout
+
+The manual finance migration was applied to the connected Supabase project on 2 December 2026. Verification found 25 legacy income rows migrated with zero amount or date mismatches. The backend successfully read the new dashboard data. Deployment of the updated backend and website is still required.
+
+## Upgrade the shared database
+
+Sync pending entries in the existing Capacitor app before cutover, including any old monthly-income writes. Keep that app installed while testing the preview.
+
+Apply [002_manual_finance.sql](../backend/migrations/002_manual_finance.sql) to the existing FinKart Supabase project using **SQL Editor → New query → Run**. This file works on the original schema and the earlier email-preview schema. It can be rerun. Alternatively, configure the PostgreSQL session connection string as `DATABASE_URL` in `backend/.env` and run the following from the repository root.
+
+```sh
+cd backend
+npm ci
+npm run migrate:finance
+```
+
+Each old monthly total becomes one dated income entry on the first of its month. The original totals remain readable. A migration ledger prevents repeat migrations from recreating deleted entries. The manual history includes previously linked category records. Any pre-existing raw email records stay archived. If you previously enabled forwarding, remove the FinKart filter in Gmail and disable the old Resend webhook.
+
+## Deploy the backend and website
+
+Deploy the Express backend after the SQL migration, followed by the website. Use the existing Supabase and authentication settings. The manual finance features require no Gmail or Resend setup. Keep the current Google OAuth callback for website and mobile sign-in.
+
+From the repository root:
+
+```sh
+(cd backend && npm test && npm run test:legacy)
+(cd frontend && npm ci && npm run build && npm run test:finance)
+(cd mobile && npm ci && npm run typecheck && npm run lint)
+```
+
+For browser tests, set `PLAYWRIGHT_CHROME_PATH` to the installed Chrome executable or install Playwright Chromium. Tests use local fixtures.
+
+**Budget balance** is the selected month’s income minus expenses and unpaid lends made in that month. The expense generated when a borrow is repaid counts once. **Today’s credits** include income, new borrowing and repayments received on lends. **Today’s debits** include expenses, new lends and repayments made on borrows. The activity day changes at midnight in India, including while a historical month is selected. For example, borrowing ₹100 adds ₹100 to today’s credits while the budget balance stays the same.
+
+The signed ARM64 test APK is available at `artifacts/FinKart-Preview.apk` and `frontend/public/FinKart-Preview.apk`. Its package signature was verified. Automated backend, browser, Expo lint/typecheck and gesture checks passed. Physical-phone overlay, sensor, permissions and background-sync checks remain pending.
+
+## Install the Android preview
+
+Install the standalone **FinKart Preview** APK on an ARM64 Android phone running Android 8 or later. The preview uses package ID `com.budget.app.expo` and installs alongside the existing Capacitor app. A locally built preview uses a development signing key. Use a permanent signing key for store distribution.
+
+Choose **Profile → Shake Quick Add**, allow display over other apps, then tap **Enable shake** and allow notifications. With the screen unlocked, shake twice, select **Expense**, **Borrow** or **Lend**, enter a title or person and amount, then save. The date defaults to today and is editable. Income is available from Home and Add. The ongoing notification includes Pause. Open FinKart once after a reboot or force-stop to resume an enabled shortcut.
+
+The popup and the app’s Add screen share a SQLite outbox. Saved entries appear in server totals after sync. Profile shows pending or rejected entries. WorkManager retries temporary failures. Signing back into the original account resumes its queue.
+
+To build a new preview, configure `EXPO_PUBLIC_API_URL` as the deployed HTTPS API base. From `mobile/` run:
+
+```sh
+npx expo prebuild --platform android
+cd android
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+```
+
+The APK is written to `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to `frontend/public/FinKart-Preview.apk` before building the website to include the Android download. This generated binary is ignored by Git. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
+
+## Physical phone checks
+
+- From another app, trigger the popup, save all three kinds, and check that the previous app is still visible. Verify a repeated shake opens only one popup.
+- Turn off networking and save through both the popup and Add. Reopen FinKart, reconnect and verify each entry uploads once. Try a second account while the first has pending entries.
+- Check the ongoing Pause action, lock screen, reboot, and revocation of overlay and notification permissions.
+- Compare the two dashboards after adding income and settling one borrow and one lend. Check theme, reminder, Google sign-in and a group invite.

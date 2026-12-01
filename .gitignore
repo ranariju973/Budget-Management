@@ -27,3 +27,13 @@ Thumbs.db
 
 # Vite
 vite.config.js.timestamp-*
+
+# Share only empty configuration templates and keep test artifacts local.
+!backend/.env.example
+!mobile/.env.example
+frontend/test-results/
+frontend/playwright-report/
+artifacts/
+
+# Generated standalone Android preview.
+frontend/public/FinKart-Preview.apk

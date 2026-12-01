@@ -29,13 +29,13 @@ const Navbar = ({ setActiveSection }) => {
         <div className="flex items-center gap-4 relative">
           {!Capacitor.isNativePlatform() && (
             <a
-              href="/FinKart.apk"
-              download="FinKart.apk"
+              href="/FinKart-Preview.apk"
+              download="FinKart-Preview.apk"
               className="flex lg:hidden items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold text-white shadow-sm active:scale-[0.96] transition-transform"
-              style={{ backgroundColor: 'var(--color-primary)' }}
+              style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-surface)' }}
             >
               <FiDownload size={14} />
-              Get App
+              Get Android preview
             </a>
           )}
 
@@ -77,6 +77,8 @@ const Navbar = ({ setActiveSection }) => {
               <p className="text-[12px] truncate" style={{ color: 'var(--color-text-muted)' }}>{user?.email}</p>
             </div>
             <div className="flex flex-col">
+              <button onClick={() => { setActiveSection?.("goals"); setMenuOpen(false); }} className="px-4 py-3.5 text-left text-[15px]">Budget goals</button>
+              <button onClick={() => { setActiveSection?.("income"); setMenuOpen(false); }} className="px-4 py-3.5 text-left text-[15px]">Income entries</button>
               <button
                 onClick={() => { if (setActiveSection) setActiveSection('charts'); setMenuOpen(false); }}
                 className="w-full flex items-center justify-between px-4 py-3.5 text-[15px] font-medium active:bg-black/5 dark:active:bg-white/10 transition-colors"

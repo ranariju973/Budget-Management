@@ -1,103 +1,173 @@
-import axios from 'axios';
-import toast from 'react-hot-toast';
-import { scheduleLocalNotification } from './notificationService';
-
-const QUEUE_KEY = 'offline_request_queue';
-const CACHE_KEY = 'offline_get_cache';
-
-export const addToOfflineQueue = (config) => {
-  const queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-  queue.push({
-    url: config.url,
-    method: config.method,
-    data: config.data,
-  });
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
-};
-
-export const getOfflineCache = (url) => {
-  const cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
-  return cache[url];
-};
-
-export const setOfflineCache = (url, data) => {
-  const cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
-  cache[url] = data;
-  localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-};
-
-export const updateOfflineCacheOptimistically = (config) => {
-  if (config.method === 'get') return;
+import axios from "axios";
+const prefix = "finkart:v2:";
+export const currentOwner = () => {
   try {
-    const cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
-    const urlParts = config.url.split('?')[0].split('/');
-    const entity = urlParts.includes('api') ? urlParts[urlParts.indexOf('api') + 1] : urlParts[1]; 
-    if (!entity) return;
-
-    Object.keys(cache).forEach(key => {
-      if (key.includes(`/${entity}`)) {
-        if (Array.isArray(cache[key])) {
-          if (config.method === 'post') {
-            const newItem = { _id: Date.now().toString(), ...JSON.parse(config.data) };
-            cache[key] = [newItem, ...cache[key]];
-          } else if (config.method === 'delete') {
-            const delId = urlParts.pop();
-            cache[key] = cache[key].filter(x => x._id !== delId);
-          } else if (config.method === 'put') {
-            const putId = urlParts.pop();
-            cache[key] = cache[key].map(x => x._id === putId ? { ...x, ...JSON.parse(config.data) } : x);
-          }
-        }
-      }
-    });
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch (e) {
-    console.error('Failed to update offline cache optimistically', e);
+    const value = JSON.parse(
+      atob(
+        localStorage
+          .getItem("token")
+          .split(".")[1]
+          .replace(/-/g, "+")
+          .replace(/_/g, "/"),
+      ),
+    );
+    return value.id || null;
+  } catch {
+    return null;
   }
 };
-
-export const processOfflineQueue = async () => {
-    if (!navigator.onLine) return;
-    
-    const queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
-    if (queue.length === 0) return;
-
-    toast('Back online! Syncing data...', { icon: '🔄', duration: 4000 });
-    
-    const failedQueue = [];
-    const token = localStorage.getItem('token');
-    
-    // Create a fresh instance to avoid our own interceptors
-    const syncApi = axios.create({
-      baseURL: import.meta.env.VITE_API_URL || '/api',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-      }
-    });
-
-    for (const req of queue) {
-        try {
-            await syncApi({
-                url: req.url,
-                method: req.method,
-                data: req.data,
-            });
-        } catch (err) {
-            console.error('Failed to sync offline request:', req, err);
-            if (!err.response || err.response.status >= 500) {
-                // Keep if network error
-                failedQueue.push(req);
-            }
-        }
-    }
-    
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(failedQueue));
-    if (failedQueue.length === 0) {
-        toast.success('All offline data synced!');
-        scheduleLocalNotification('Sync Complete ✅', 'Your offline expenses have safely reached the cloud database.');
-    } else {
-        toast.error('Some offline data failed to sync.');
-        scheduleLocalNotification('Sync Alert ⚠️', 'We synced most of your data, but some items failed.');
-    }
+const read = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || fallback;
+  } catch {
+    return fallback;
+  }
 };
+const queueKey = (user) => `${prefix}${user}:queue`;
+const cacheKey = (user) => `${prefix}${user}:cache`;
+export const canQueue = (config) =>
+  !!config.owner &&
+  ((/^\/(income-entries|expenses|borrows|lends)$/.test(config.url) &&
+    config.method === "post") ||
+    (/^\/(income-entries|expenses|borrows|lends)\/[\da-f-]{36}$/.test(
+      config.url,
+    ) &&
+      ["put", "delete"].includes(config.method)));
+export function prepareFinancialRequest(config) {
+  config.owner = currentOwner();
+  if (
+    config.method === "post" &&
+    /^\/(income-entries|expenses|borrows|lends)$/.test(config.url)
+  ) {
+    const data =
+      typeof config.data === "string"
+        ? JSON.parse(config.data)
+        : config.data || {};
+    config.data = {
+      ...data,
+      clientEntryId: data.clientEntryId || crypto.randomUUID(),
+    };
+  }
+  config.queueId ||= crypto.randomUUID();
+  return config;
+}
+export const addToOfflineQueue = (config) => {
+  if (!canQueue(config) || config.owner !== currentOwner())
+    throw new Error(
+      "This action requires an internet connection and the original account.",
+    );
+  const key = queueKey(config.owner),
+    queue = read(key, []);
+  if (!queue.some((item) => item.id === config.queueId))
+    queue.push({
+      id: config.queueId,
+      owner: config.owner,
+      url: config.url,
+      method: config.method,
+      data:
+        typeof config.data === "string" ? JSON.parse(config.data) : config.data,
+      state: "pending",
+      createdAt: new Date().toISOString(),
+    });
+  localStorage.setItem(key, JSON.stringify(queue));
+  window.dispatchEvent(new Event("outbox-changed"));
+};
+const cacheId = (url, params) =>
+  JSON.stringify(["/transactions", "/dashboard", "/summary"].includes(url)
+    ? ["manual-finance", url, params || {}] : [url, params || {}]);
+export const getOfflineCache = (url, params, owner = currentOwner()) =>
+  owner ? read(cacheKey(owner), {})[cacheId(url, params)] : undefined;
+export const setOfflineCache = (url, data, params, owner = currentOwner()) => {
+  if (!owner) return;
+  const key = cacheKey(owner),
+    cache = read(key, {});
+  cache[cacheId(url, params)] = data;
+  try {
+    localStorage.setItem(key, JSON.stringify(cache));
+  } catch {
+    /* Full cache must not prevent server reads. */
+  }
+};
+export const updateOfflineCacheOptimistically = () => {};
+export const getOutboxStatus = () => ({
+  entries: currentOwner() ? read(queueKey(currentOwner()), []) : [],
+  legacyCount: read("offline_request_queue", []).length,
+});
+export const retryOutbox = () => {
+  const user = currentOwner();
+  if (!user) return;
+  localStorage.setItem(
+    queueKey(user),
+    JSON.stringify(
+      read(queueKey(user), []).map((e) => ({
+        ...e,
+        state: "pending",
+        error: null,
+      })),
+    ),
+  );
+  return processOfflineQueue();
+};
+let running = false;
+async function sync() {
+  if (running || !navigator.onLine) return;
+  const owner = currentOwner(),
+    token = localStorage.getItem("token");
+  if (!owner || !token) return;
+  running = true;
+  try {
+    const key = queueKey(owner),
+      syncApi = axios.create({
+        baseURL: import.meta.env.VITE_API_URL || "/api",
+        timeout: 60000,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+    for (const req of read(key, []).filter((e) => e.state === "pending")) {
+      if (owner !== currentOwner() || token !== localStorage.getItem("token"))
+        break;
+      try {
+        await syncApi({ url: req.url, method: req.method, data: req.data });
+        localStorage.setItem(
+          key,
+          JSON.stringify(read(key, []).filter((e) => e.id !== req.id)),
+        );
+        window.dispatchEvent(new Event("finance-synced"));
+      } catch (error) {
+        if (
+          !error.response ||
+          error.response.status >= 500 ||
+          [401, 429].includes(error.response.status)
+        )
+          break;
+        localStorage.setItem(
+          key,
+          JSON.stringify(
+            read(key, []).map((e) =>
+              e.id === req.id
+                ? {
+                    ...e,
+                    state: "failed",
+                    error:
+                      error.response.data?.message ||
+                      "Server rejected this entry",
+                  }
+                : e,
+            ),
+          ),
+        );
+      }
+    }
+  } finally {
+    running = false;
+    window.dispatchEvent(new Event("outbox-changed"));
+  }
+}
+export const processOfflineQueue = () =>
+  navigator.locks
+    ? navigator.locks.request("finkart-sync", { ifAvailable: true }, (lock) =>
+        lock ? sync() : undefined,
+      )
+    : sync();

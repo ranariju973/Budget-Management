@@ -9,7 +9,7 @@ const AuthContext = createContext();
  */
 const decodeToken = (token) => {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]));
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     // Check if token is expired (exp is in seconds)
     if (payload.exp && payload.exp * 1000 < Date.now()) {
       return null; // expired
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await api.get('/auth/me');
           setUser(res.data);
-          localStorage.setItem('user_cache', JSON.stringify(res.data));
+          localStorage.setItem(`finkart:user:${decodeToken(token)?.id}`, JSON.stringify(res.data));
         } catch (error) {
           // Only log out if the server explicitly says our token is invalid (401)
           if (error.response && error.response.status === 401) {
@@ -49,7 +49,7 @@ export const AuthProvider = ({ children }) => {
             setUser(null);
           } else {
             // We are likely offline - hydrate user from cache
-            const storedUser = localStorage.getItem('user_cache');
+            const storedUser = localStorage.getItem(`finkart:user:${decodeToken(token)?.id}`);
             if (storedUser) {
               setUser(JSON.parse(storedUser));
             }
@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }) => {
     const res = await api.post('/auth/login', { email, password });
     const { token: newToken, ...userData } = res.data;
     localStorage.setItem('token', newToken);
-    localStorage.setItem('user_cache', JSON.stringify(userData));
+    localStorage.setItem(`finkart:user:${decodeToken(newToken)?.id}`, JSON.stringify(userData));
     setToken(newToken);
     setUser(userData);
     return res.data;
@@ -75,7 +75,7 @@ export const AuthProvider = ({ children }) => {
     const res = await api.post('/auth/signup', { name, email, password });
     const { token: newToken, ...userData } = res.data;
     localStorage.setItem('token', newToken);
-    localStorage.setItem('user_cache', JSON.stringify(userData));
+    localStorage.setItem(`finkart:user:${decodeToken(newToken)?.id}`, JSON.stringify(userData));
     setToken(newToken);
     setUser(userData);
     return res.data;
@@ -90,7 +90,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const deleteAccount = async () => {
+    const id = decodeToken(token)?.id;
     await api.delete('/auth/account');
+    for (const key of Object.keys(localStorage)) if (key.startsWith(`finkart:v2:${id}:`) || key === `finkart:user:${id}`) localStorage.removeItem(key);
     logout();
   };
 

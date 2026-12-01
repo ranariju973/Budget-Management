@@ -2,13 +2,14 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
 const {
-  getLends,
+  getLend,  getLends,
   createLend,
   updateLend,
   deleteLend,
   markLendAsPaid,
 } = require('../controllers/lendController');
 
+router.get('/:id', protect, getLend);
 router.get('/', protect, getLends);
 router.post('/', protect, createLend);
 router.put('/:id', protect, updateLend);

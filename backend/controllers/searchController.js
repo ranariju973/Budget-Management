@@ -1,225 +1,50 @@
-const { supabaseAdmin } = require('../config/supabase');
-const { handleError } = require('../utils/errorHandler');
+const { supabaseAdmin: db } = require('../config/supabase');
+const { allRows } = require('../services/financeData');
 const { mapToApi } = require('../utils/supabaseCrudFactory');
-
-/**
- * Build a date-range filter for Supabase queries.
- * Returns { start, end } date strings or null.
- */
-const buildDateFilter = ({ date, month, year, from, to }) => {
-  // Exact date
-  if (date) {
-    return { start: date, end: date };
-  }
-  // Date range
-  if (from || to) {
-    return { start: from || null, end: to || null };
-  }
-  // Month + Year
-  if (month && year) {
-    const m = parseInt(month, 10);
-    const y = parseInt(year, 10);
-    const lastDay = new Date(y, m, 0).getDate();
-    return {
-      start: `${y}-${String(m).padStart(2, '0')}-01`,
-      end: `${y}-${String(m).padStart(2, '0')}-${lastDay}`,
-    };
-  }
-  // Year only
-  if (year) {
-    const y = parseInt(year, 10);
-    return { start: `${y}-01-01`, end: `${y}-12-31` };
-  }
-  return null;
-};
-
-/**
- * @route   GET /api/search
- * @desc    Unified search across expenses, borrows, lends using Supabase.
- * @access  Private
- */
-const search = async (req, res) => {
+const { handleError } = require('../utils/errorHandler');
+const { monthRange, validDate } = require('../utils/finance');
+const types = { income: 'income_entries', expense: 'expenses', borrow: 'borrows', lend: 'lends' };
+async function records(userId, params = {}) {
+  const selected = params.type ? String(params.type).split(',').filter(t => types[t]) : Object.keys(types);
+  let start, end;
+  if (params.date) start = end = params.date;
+  else if (params.from || params.to) { start = params.from; end = params.to; }
+  else if (params.month) { const r = monthRange(params.month, params.year); start = r.start; end = r.end; }
+  else if (params.year) { start = `${params.year}-01-01`; end = `${params.year}-12-31`; }
+  if ((start && !validDate(start)) || (end && !validDate(end))) throw Object.assign(new Error('Invalid date filter'), { status: 400 });
+  const rows = (await Promise.all(selected.map(async type => {
+    const data = await allRows(() => {
+      let q = db.from(types[type]).select('*').eq('user_id', userId).order('date', { ascending: false }).order('id');
+      if (start) q = q.gte('date', start); if (end) q = q.lte('date', end);
+      return q;
+    });
+    return data.map(r => ({ ...mapToApi(r, { personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' }), _type: type, _label: r.title || r.person_name }));
+  }))).flat();
+  const term = String(params.q || '').toLowerCase();
+  return rows.filter(r => `${r._label} ${r.reason || ''} ${r.date?.slice(0,10) || ''}`.toLowerCase().includes(term));
+}
+exports.search = async (req, res) => {
   try {
-    const {
-      q, date, month, year, from, to,
-      type, page = 1, limit = 20, sort = 'date_desc',
-    } = req.query;
-
-    const userId = req.user.id;
-    const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const offset = (pageNum - 1) * limitNum;
-
-    // Which collections to search
-    const typeSet = type
-      ? new Set(type.split(',').map((t) => t.trim().toLowerCase()))
-      : new Set(['expense', 'borrow', 'lend']);
-
-    const dateFilter = buildDateFilter({ date, month, year, from, to });
-
-    const results = [];
-
-    // Query expenses
-    if (typeSet.has('expense')) {
-      let query = supabaseAdmin.from('expenses').select('*').eq('user_id', userId);
-      if (dateFilter) {
-        if (dateFilter.start) query = query.gte('date', dateFilter.start);
-        if (dateFilter.end) query = query.lte('date', dateFilter.end);
-      }
-      if (q) query = query.ilike('title', `%${q}%`);
-      const { data } = await query;
-      (data || []).forEach((item) => {
-        results.push({
-          ...mapToApi(item),
-          _type: 'expense',
-          _label: item.title,
-        });
-      });
-    }
-
-    // Query borrows
-    if (typeSet.has('borrow')) {
-      let query = supabaseAdmin.from('borrows').select('*').eq('user_id', userId);
-      if (dateFilter) {
-        if (dateFilter.start) query = query.gte('date', dateFilter.start);
-        if (dateFilter.end) query = query.lte('date', dateFilter.end);
-      }
-      if (q) query = query.or(`person_name.ilike.%${q}%,reason.ilike.%${q}%`);
-      const { data } = await query;
-      (data || []).forEach((item) => {
-        results.push({
-          ...mapToApi(item, { personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' }),
-          _type: 'borrow',
-          _label: item.person_name,
-        });
-      });
-    }
-
-    // Query lends
-    if (typeSet.has('lend')) {
-      let query = supabaseAdmin.from('lends').select('*').eq('user_id', userId);
-      if (dateFilter) {
-        if (dateFilter.start) query = query.gte('date', dateFilter.start);
-        if (dateFilter.end) query = query.lte('date', dateFilter.end);
-      }
-      if (q) query = query.or(`person_name.ilike.%${q}%,reason.ilike.%${q}%`);
-      const { data } = await query;
-      (data || []).forEach((item) => {
-        results.push({
-          ...mapToApi(item, { personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' }),
-          _type: 'lend',
-          _label: item.person_name,
-        });
-      });
-    }
-
-    // Sort results
-    const sortFn = {
-      date_desc: (a, b) => new Date(b.date) - new Date(a.date),
-      date_asc: (a, b) => new Date(a.date) - new Date(b.date),
-      amount_desc: (a, b) => b.amount - a.amount,
-      amount_asc: (a, b) => a.amount - b.amount,
-    };
-    results.sort(sortFn[sort] || sortFn.date_desc);
-
-    // Paginate
-    const total = results.length;
-    const totalPages = Math.ceil(total / limitNum);
-    const paginatedResults = results.slice(offset, offset + limitNum);
-
-    res.json({
-      results: paginatedResults,
-      pagination: { page: pageNum, limit: limitNum, total, totalPages },
-    });
-  } catch (error) {
-    handleError(res, error, 'Search');
-  }
+    const results = await records(req.user.id, req.query);
+    const sort = { date_desc: (a,b) => b.date.localeCompare(a.date), date_asc: (a,b) => a.date.localeCompare(b.date), amount_desc: (a,b) => b.amount-a.amount, amount_asc: (a,b) => a.amount-b.amount };
+    results.sort(sort[req.query.sort] || sort.date_desc);
+    const page = Math.max(1, parseInt(req.query.page)||1), limit = Math.min(100, Math.max(1, parseInt(req.query.limit)||20));
+    res.json({ results: results.slice((page-1)*limit,page*limit), pagination: { page, limit, total: results.length, totalPages: Math.ceil(results.length/limit) } });
+  } catch(e) { handleError(res,e,'Search'); }
 };
-
-/**
- * @route   GET /api/search/suggestions
- * @desc    Autocomplete suggestions
- * @access  Private
- */
-const getSuggestions = async (req, res) => {
+exports.getSuggestions = async (req,res) => {
   try {
-    const { q, limit = 8 } = req.query;
-    if (!q || q.trim().length === 0) {
-      return res.json({ suggestions: [] });
+    const counts = new Map();
+    for (const r of await records(req.user.id, { q: req.query.q })) {
+      if (!r._label.toLowerCase().startsWith(String(req.query.q||'').toLowerCase())) continue;
+      const key = `${r._type}:${r._label.toLowerCase()}`;
+      const value = counts.get(key) || { label: r._label, type: r._type, count: 0 }; value.count++; counts.set(key,value);
     }
-
-    const userId = req.user.id;
-    const prefix = q.trim();
-    const limitNum = Math.min(20, Math.max(1, parseInt(limit, 10) || 8));
-
-    const [expensesResult, borrowsResult, lendsResult] = await Promise.all([
-      supabaseAdmin.from('expenses').select('title').eq('user_id', userId).ilike('title', `${prefix}%`),
-      supabaseAdmin.from('borrows').select('person_name').eq('user_id', userId).ilike('person_name', `${prefix}%`),
-      supabaseAdmin.from('lends').select('person_name').eq('user_id', userId).ilike('person_name', `${prefix}%`),
-    ]);
-
-    // Aggregate and count
-    const countMap = {};
-    (expensesResult.data || []).forEach((e) => {
-      const key = e.title.toLowerCase();
-      if (!countMap[key]) countMap[key] = { label: e.title, type: 'expense', count: 0 };
-      countMap[key].count++;
-    });
-    (borrowsResult.data || []).forEach((b) => {
-      const key = b.person_name.toLowerCase();
-      if (!countMap[key]) countMap[key] = { label: b.person_name, type: 'borrow', count: 0 };
-      countMap[key].count++;
-    });
-    (lendsResult.data || []).forEach((l) => {
-      const key = l.person_name.toLowerCase();
-      if (!countMap[key]) countMap[key] = { label: l.person_name, type: 'lend', count: 0 };
-      countMap[key].count++;
-    });
-
-    const suggestions = Object.values(countMap)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, limitNum);
-
-    res.json({ suggestions });
-  } catch (error) {
-    handleError(res, error, 'Search Suggestions');
-  }
+    res.json({ suggestions: [...counts.values()].sort((a,b)=>b.count-a.count).slice(0,Math.min(20,parseInt(req.query.limit)||8)) });
+  } catch(e) { handleError(res,e,'Suggestions'); }
 };
-
-/**
- * @route   GET /api/search/recent
- * @desc    Get recent unique search terms from user's data
- * @access  Private
- */
-const getRecentTerms = async (req, res) => {
-  try {
-    const userId = req.user.id;
-
-    const [expensesResult, borrowsResult, lendsResult] = await Promise.all([
-      supabaseAdmin.from('expenses').select('title').eq('user_id', userId).order('date', { ascending: false }).limit(20),
-      supabaseAdmin.from('borrows').select('person_name').eq('user_id', userId).order('date', { ascending: false }).limit(20),
-      supabaseAdmin.from('lends').select('person_name').eq('user_id', userId).order('date', { ascending: false }).limit(20),
-    ]);
-
-    const seen = new Set();
-    const terms = [];
-
-    const addTerm = (label, type) => {
-      const key = label.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        terms.push({ label, type });
-      }
-    };
-
-    (expensesResult.data || []).forEach((e) => addTerm(e.title, 'expense'));
-    (borrowsResult.data || []).forEach((b) => addTerm(b.person_name, 'borrow'));
-    (lendsResult.data || []).forEach((l) => addTerm(l.person_name, 'lend'));
-
-    res.json({ terms: terms.slice(0, 10) });
-  } catch (error) {
-    handleError(res, error, 'Recent Terms');
-  }
+exports.getRecentTerms = async (req,res) => {
+  try { const rows = await records(req.user.id); rows.sort((a,b)=>b.date.localeCompare(a.date));
+    const seen = new Set(); res.json({ terms: rows.filter(r=> { const key=r._label.toLowerCase(); if(seen.has(key)) return false; seen.add(key); return true; }).slice(0,10).map(r=>({label:r._label,type:r._type})) });
+  } catch(e) { handleError(res,e,'Recent terms'); }
 };
-
-module.exports = { search, getSuggestions, getRecentTerms };

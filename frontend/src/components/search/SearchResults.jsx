@@ -5,6 +5,7 @@ import { searchAll } from '../../services/searchService';
 import { formatCurrency, formatDate } from '../../utils/helpers';
 
 const TYPE_CONFIG = {
+  income: { color: '#16a34a', bg: 'rgba(22,163,74,0.08)', label: 'Income' },
   expense: { color: '#6366f1', bg: 'rgba(99,102,241,0.08)', label: 'Expense' },
   borrow: { color: '#ea580c', bg: 'rgba(234,88,12,0.08)', label: 'Borrowed' },
   lend: { color: '#16a34a', bg: 'rgba(22,163,74,0.08)', label: 'Lent' },
@@ -168,6 +169,7 @@ const SearchResults = ({ onClose }) => {
               >
                 <option value="">All types</option>
                 <option value="expense">Expenses</option>
+                <option value="income">Income</option>
                 <option value="borrow">Borrowings</option>
                 <option value="lend">Lendings</option>
               </select>

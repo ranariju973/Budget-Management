@@ -14,7 +14,8 @@ export const formatCurrency = (amount) => {
  * Format date for display
  */
 export const formatDate = (dateString) => {
-  return new Date(dateString).toLocaleDateString('en-US', {
+  return new Date(dateString).toLocaleDateString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -34,11 +35,8 @@ export const formatDateForInput = (dateString) => {
  * Get current month (1-12) and year
  */
 export const getCurrentMonthYear = () => {
-  const now = new Date();
-  return {
-    month: now.getMonth() + 1,
-    year: now.getFullYear(),
-  };
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return { month: Number(date.slice(5, 7)), year: Number(date.slice(0, 4)) };
 };
 
 /**

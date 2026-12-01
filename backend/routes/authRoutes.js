@@ -15,6 +15,10 @@ router.post('/login', login);
 router.get('/me', protect, getMe);
 router.delete('/account', protect, deleteAccount);
 
+const mobileOAuth = require('../services/mobileOAuth');
+router.get('/google/mobile', mobileOAuth.begin);
+router.post('/mobile/exchange', mobileOAuth.exchange);
+
 // Google OAuth routes
 router.get(
   '/google',
@@ -29,7 +33,9 @@ router.get(
 
 router.get(
   '/google/callback',
+  mobileOAuth.validateState,
   passport.authenticate('google', { session: false, failureRedirect: '/login' }),
+  mobileOAuth.redirect,
   (req, res) => {
     // Generate JWT token (user.id is Supabase UUID)
     const token = jwt.sign({ id: req.user.id }, process.env.JWT_SECRET, {

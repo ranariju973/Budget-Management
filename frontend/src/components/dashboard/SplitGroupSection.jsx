@@ -1,3 +1,4 @@
+import { todayIndia } from '../../services/financeService';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -47,7 +48,7 @@ const SplitGroupSection = () => {
     title: '',
     amount: '',
     paidBy: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayIndia(),
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -132,7 +133,7 @@ const SplitGroupSection = () => {
         title: '',
         amount: '',
         paidBy: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayIndia(),
       });
       setShowExpenseForm(false);
       fetchGroupDetail(activeGroup);

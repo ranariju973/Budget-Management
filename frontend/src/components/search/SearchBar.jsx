@@ -168,6 +168,7 @@ const SearchBar = ({ onSearch, onClose }) => {
   const typeBadge = (type) => {
     const map = {
       expense: { bg: 'rgba(99,102,241,0.1)', color: '#6366f1', label: 'Expense' },
+      income: { bg: 'rgba(22,163,74,0.1)', color: '#16a34a', label: 'Income' },
       borrow: { bg: 'rgba(234,88,12,0.1)', color: '#ea580c', label: 'Borrow' },
       lend: { bg: 'rgba(22,163,74,0.1)', color: '#16a34a', label: 'Lend' },
     };
@@ -196,7 +197,7 @@ const SearchBar = ({ onSearch, onClose }) => {
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onFocus={() => setShowDropdown(true)}
-          placeholder="Search expenses, borrowings, lendings..."
+          placeholder="Search income, expenses, borrowings, lendings..."
           className="flex-1 bg-transparent text-sm outline-none"
           style={{ color: 'var(--color-text)' }}
           maxLength={100}

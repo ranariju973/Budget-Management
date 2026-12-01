@@ -21,9 +21,12 @@ import {
 const navItems = [
   { label: 'Dashboard', icon: FiGrid, section: 'dashboard' },
   { label: 'Search', icon: FiSearch, section: 'search' },
+  { label: 'Income', icon: FiArrowDownLeft, section: 'income' },
+  { label: 'History', icon: FiSearch, section: 'history' },
   { label: 'Expenses', icon: FiCreditCard, section: 'expenses' },
   { label: 'Borrowing', icon: FiArrowDownLeft, section: 'borrowing' },
   { label: 'Lending', icon: FiArrowUpRight, section: 'lending' },
+  { label: 'Goals', icon: FiPieChart, section: 'goals' },
   { label: 'Analytics', icon: FiPieChart, section: 'charts' },
   { label: 'Split', icon: FiUsers, section: 'split' },
 ];
@@ -101,13 +104,13 @@ const Sidebar = ({ activeSection, setActiveSection }) => {
           <div className="pt-3" />
           {!Capacitor.isNativePlatform() && (
             <a
-              href="/FinKart.apk"
-              download="FinKart.apk"
+              href="/FinKart-Preview.apk"
+              download="FinKart-Preview.apk"
               className="w-full flex items-center justify-center gap-2 px-3 py-2 mb-2 rounded-xl text-[13px] font-bold text-white transition-all shadow-md active:scale-[0.98]"
-              style={{ backgroundColor: 'var(--color-primary)' }}
+              style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-surface)' }}
             >
               <FiDownload size={16} />
-              Get App
+              Get Android preview
             </a>
           )}
           <button

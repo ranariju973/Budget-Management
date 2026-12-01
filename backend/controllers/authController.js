@@ -161,23 +161,17 @@ const deleteAccount = async (req, res) => {
   try {
     const userId = req.user.id;
 
-    // Delete all user data (cascade should handle most, but explicit for safety)
-    await Promise.all([
-      supabaseAdmin.from('incomes').delete().eq('user_id', userId),
-      supabaseAdmin.from('expenses').delete().eq('user_id', userId),
-      supabaseAdmin.from('borrows').delete().eq('user_id', userId),
-      supabaseAdmin.from('lends').delete().eq('user_id', userId),
-      supabaseAdmin.from('budget_goals').delete().eq('user_id', userId),
-    ]);
-
-    // Anonymize user in split groups
-    await supabaseAdmin
-      .from('split_group_members')
-      .update({ name: 'Deleted User', email: 'deleted@example.com' })
-      .eq('user_id', userId);
-
-    // Delete user
-    await supabaseAdmin.from('users').delete().eq('id', userId);
+    // Delete dependants in order and check errors; never report a partial deletion as success.
+    for (const table of ['financial_requests', 'legacy_income_migrations', 'income_entries', 'mobile_oauth_requests',
+      'incomes', 'expenses', 'borrows', 'lends', 'budget_goals']) {
+      const { error } = await supabaseAdmin.from(table).delete().eq('user_id', userId);
+      if (error) throw error;
+    }
+    const { error: memberError } = await supabaseAdmin.from('split_group_members')
+      .update({ name: 'Deleted User', email: 'deleted@example.com' }).eq('user_id', userId);
+    if (memberError) throw memberError;
+    const { error } = await supabaseAdmin.from('users').delete().eq('id', userId);
+    if (error) throw error;
 
     res.json({ message: 'Account deleted successfully' });
   } catch (error) {

@@ -58,6 +58,7 @@ const JoinGroup = () => {
         className="rounded-[24px] p-8 max-w-sm w-full text-center card-shadow"
         style={{ backgroundColor: 'var(--color-surface)', border: '1px solid var(--color-border)' }}
       >
+        {/Android/i.test(navigator.userAgent) && <a className="block mb-5 underline" href={`finkartexpo://join/${encodeURIComponent(token)}`}>Open in FinKart Preview</a>}
         {status === 'loading' && (
           <>
             <div className="w-10 h-10 border-2 rounded-full animate-spin mx-auto mb-4" style={{ borderColor: 'var(--color-border-strong)', borderTopColor: 'transparent' }} />

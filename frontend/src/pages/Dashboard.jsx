@@ -1,124 +1,160 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
-import BottomNav from '../components/layout/BottomNav';
-import SummaryCards from '../components/dashboard/SummaryCards';
-import IncomeSection from '../components/dashboard/IncomeSection';
-import ExpenseSection from '../components/dashboard/ExpenseSection';
-import BorrowSection from '../components/dashboard/BorrowSection';
-import LendSection from '../components/dashboard/LendSection';
-import SpendingCharts from '../components/dashboard/SpendingCharts';
-import MonthNavigator from '../components/dashboard/MonthNavigator';
-import SearchResults from '../components/search/SearchResults';
-import SplitGroupSection from '../components/dashboard/SplitGroupSection';
-import ErrorBoundary from '../components/common/ErrorBoundary';
-import useExpenseReminder from '../hooks/useExpenseReminder';
-import { getCurrentMonthYear } from '../utils/helpers';
+import { useState, useCallback, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus, RefreshCw } from "lucide-react";
+import Sidebar from "../components/layout/Sidebar";
+import Navbar from "../components/layout/Navbar";
+import BottomNav from "../components/layout/BottomNav";
+import SummaryCards from "../components/dashboard/SummaryCards";
+import IncomeSection from "../components/dashboard/IncomeSection";
+import ExpenseSection from "../components/dashboard/ExpenseSection";
+import BorrowSection from "../components/dashboard/BorrowSection";
+import LendSection from "../components/dashboard/LendSection";
+import MonthNavigator from "../components/dashboard/MonthNavigator";
+import SpendingCharts from "../components/dashboard/SpendingCharts";
+import SearchResults from "../components/search/SearchResults";
+import SplitGroupSection from "../components/dashboard/SplitGroupSection";
+import ErrorBoundary from "../components/common/ErrorBoundary";
+import BudgetBalanceCard from "../components/finance/BudgetBalanceCard";
+import TransactionHistory from "../components/finance/TransactionHistory";
+import QuickEntry from "../components/finance/QuickEntry";
+import useLiveFinance from "../hooks/useLiveFinance";
+import useExpenseReminder from "../hooks/useExpenseReminder";
+import { getCurrentMonthYear, monthNames } from "../utils/helpers";
+import "../finance.css";
+import BudgetGoals from "../components/finance/BudgetGoals";
+import OutboxStatus from "../components/finance/OutboxStatus";
 
-const Dashboard = () => {
-  // Daily 10 PM browser notification — "Have you added your expenses?"
+export default function Dashboard() {
   useExpenseReminder();
   const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState('dashboard');
-  const [refreshKey, setRefreshKey] = useState(0);
-
+  const [activeSection, setActiveSection] = useState("dashboard"),
+    [refreshKey, setRefreshKey] = useState(0),
+    [quick, setQuick] = useState(null);
   const current = getCurrentMonthYear();
-  const [month, setMonth] = useState(current.month);
-  const [year, setYear] = useState(current.year);
-
-  const isCurrentMonth = month === current.month && year === current.year;
-
-  // Redirect to join page if there's a pending invite from before login
+  const [month, setMonth] = useState(current.month),
+    [year, setYear] = useState(current.year);
+  const { data, error, loading, refresh } = useLiveFinance(
+    month,
+    year,
+    refreshKey,
+  );
   useEffect(() => {
-    const pendingInvite = sessionStorage.getItem('pendingInvite');
-    if (pendingInvite) {
-      sessionStorage.removeItem('pendingInvite');
-      navigate(`/join/${pendingInvite}`);
+    const token = sessionStorage.getItem("pendingInvite");
+    if (token) {
+      sessionStorage.removeItem("pendingInvite");
+      navigate(`/join/${token}`);
     }
   }, [navigate]);
-
-  const handleMonthChange = useCallback((m, y) => {
-    setMonth(m);
-    setYear(y);
-  }, []);
-
-  const triggerRefresh = useCallback(() => setRefreshKey((k) => k + 1), []);
-  const goToExpenses = useCallback(() => setActiveSection('expenses'), []);
-  const goToBorrowing = useCallback(() => setActiveSection('borrowing'), []);
-  const goToLending = useCallback(() => setActiveSection('lending'), []);
-  const goToDashboard = useCallback(() => setActiveSection('dashboard'), []);
-
-  const sectionProps = useMemo(() => ({ month, year, onDataChange: triggerRefresh }), [month, year, triggerRefresh]);
-
-  const renderContent = () => {
+  const changed = useCallback(() => setRefreshKey((k) => k + 1), []);
+  const props = { month, year, onDataChange: changed };
+  const content = () => {
     switch (activeSection) {
-      case 'search':
-        return <SearchResults onClose={goToDashboard} />;
-      case 'split':
-        return <SplitGroupSection />;
-      case 'expenses':
-        return <ExpenseSection {...sectionProps} />;
-      case 'borrowing':
-        return <BorrowSection {...sectionProps} />;
-      case 'lending':
-        return <LendSection {...sectionProps} />;
-      case 'charts':
+      case "income":
+        return <IncomeSection {...props} />;
+      case "expenses":
+        return <ExpenseSection {...props} />;
+      case "borrowing":
+        return <BorrowSection {...props} />;
+      case "lending":
+        return <LendSection {...props} />;
+      case "goals":
+        return <BudgetGoals month={month} year={year} />;
+      case "charts":
         return <SpendingCharts month={month} year={year} />;
+      case "search":
+        return <SearchResults onClose={() => setActiveSection("dashboard")} />;
+      case "split":
+        return <SplitGroupSection />;
       default:
-        return (
-          <div className="space-y-5">
-            <IncomeSection {...sectionProps} />
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-              <ExpenseSection {...sectionProps} preview onViewAll={goToExpenses} />
-              <BorrowSection {...sectionProps} preview onViewAll={goToBorrowing} />
-              <LendSection {...sectionProps} preview onViewAll={goToLending} />
-            </div>
-          </div>
-        );
+        return <TransactionHistory {...props} refreshKey={refreshKey} />;
     }
   };
-
   return (
-    <div className="min-h-screen" style={{ backgroundColor: 'var(--color-surface-alt)' }}>
+    <div
+      className="finance-app"
+      style={{ minHeight: "100vh", background: "var(--color-surface-alt)" }}
+    >
       <Sidebar
         activeSection={activeSection}
         setActiveSection={setActiveSection}
       />
-
-      <div className="lg:ml-60 pb-20 lg:pb-0"> {/* padding bottom for mobile BottomNav */}
+      <div className="lg:ml-60 pb-28 lg:pb-0">
         <Navbar setActiveSection={setActiveSection} />
-
-        <main className="px-4 py-6 lg:px-8 lg:py-8 max-w-6xl mx-auto">
-          {/* Header with Month Navigator */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+        <main className="finance-main">
+          <OutboxStatus />
+          <div className="finance-row dashboard-title">
             <div>
-              <p className="text-xs font-medium uppercase tracking-widest" style={{ color: 'var(--color-text-muted)' }}>
-                Overview
-              </p>
-              <MonthNavigator month={month} year={year} onChange={handleMonthChange} />
+              <h1>Dashboard</h1>
             </div>
-            {!isCurrentMonth && (
-              <span className="hidden sm:inline text-xs font-medium px-3 py-1 rounded-full"
-                style={{ backgroundColor: 'var(--color-surface-hover)', color: 'var(--color-text-muted)' }}>
-                Viewing past data
-              </span>
-            )}
+            <button
+              className="finance-primary"
+              onClick={() => setQuick("expense")}
+            >
+              <Plus size={18} />
+              Quick add
+            </button>
           </div>
-
-          {/* Summary */}
-          <SummaryCards month={month} year={year} refreshKey={refreshKey} />
-
-          {/* Sections */}
+          {activeSection === "dashboard" && (
+            <BudgetBalanceCard
+              balance={data?.summary?.remainingBalance}
+              activity={data?.dailyActivity}
+              onMidnight={refresh}
+              period={`${monthNames[month - 1]} ${year}`}
+            />
+          )}
+          {error && (
+            <div role="status" className="finance-notice finance-row">
+              <span>{error}</span>
+              <button
+                className="finance-icon-button"
+                onClick={refresh}
+                aria-label="Retry dashboard"
+              >
+                <RefreshCw size={17} />
+              </button>
+            </div>
+          )}
+          {!["split", "search"].includes(activeSection) && (
+            <>
+              <div className="finance-row month-toolbar">
+                <MonthNavigator
+                  month={month}
+                  year={year}
+                  onChange={(m, y) => {
+                    setMonth(m);
+                    setYear(y);
+                  }}
+                />
+              </div>
+              <SummaryCards
+                summary={data?.summary}
+                loading={loading}
+                onAdd={setQuick}
+                onSelect={setActiveSection}
+              />
+            </>
+          )}
           <ErrorBoundary>
-            <div className="mt-8">{renderContent()}</div>
+            <div
+              className="finance-section"
+              key={`${activeSection}-${refreshKey}`}
+            >
+              {content()}
+            </div>
           </ErrorBoundary>
         </main>
       </div>
-
-      <BottomNav activeSection={activeSection} setActiveSection={setActiveSection} />
+      <BottomNav
+        activeSection={activeSection}
+        setActiveSection={setActiveSection}
+      />
+      {quick && (
+        <QuickEntry
+          initialType={quick}
+          onClose={() => setQuick(null)}
+          onSaved={changed}
+        />
+      )}
     </div>
   );
-};
-
-export default Dashboard;
+}

@@ -57,6 +57,7 @@ app.use(cors({
   maxAge: 86400, // Cache preflight for 24 hours
 }));
 
+
 // Body parser with size limit
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
@@ -79,6 +80,8 @@ app.disable('x-powered-by');
 // ─── API Routes ──────────────────────────────────────────────────────
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/income', require('./routes/incomeRoutes'));
+app.use('/api/income-entries', require('./routes/incomeEntryRoutes'));
+app.use('/api/transactions', require('./routes/transactionRoutes'));
 app.use('/api/expenses', require('./routes/expenseRoutes'));
 app.use('/api/borrows', require('./routes/borrowRoutes'));
 app.use('/api/lends', require('./routes/lendRoutes'));
@@ -108,6 +111,7 @@ app.use((err, req, res, _next) => {
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 });
+
 
 // Start server with graceful shutdown
 const PORT = process.env.PORT || 5000;

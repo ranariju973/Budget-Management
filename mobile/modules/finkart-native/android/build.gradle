@@ -1,0 +1,14 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'expo.modules.finkart'
+version = '1.0.0'
+android {
+  namespace 'expo.modules.finkart'
+  defaultConfig { minSdkVersion 26 }
+}
+dependencies {
+  implementation 'androidx.work:work-runtime:2.11.0'
+  testImplementation 'junit:junit:4.13.2'
+}

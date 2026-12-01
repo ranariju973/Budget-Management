@@ -1,4 +1,5 @@
 const { handleError } = require('./errorHandler');
+const { validateEntry, monthRange, UUID } = require('./finance');
 
 /**
  * Supabase CRUD Factory — generates standard getAll/create/update/delete handlers
@@ -12,6 +13,7 @@ const { handleError } = require('./errorHandler');
  * @param {Object} config.fieldMap - MongoDB to Supabase field name mapping
  */
 const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, fieldMap = {} }) => {
+  const kind = { income_entries: 'income', expenses: 'expense', borrows: 'borrow', lends: 'lend' }[tableName];
   const fieldSet = new Set(fields);
   const requiredSet = new Set(requiredFields);
 
@@ -26,21 +28,16 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
       const { supabaseAdmin } = require('../config/supabase');
       const { month, year } = req.query;
 
-      let query = supabaseAdmin
-        .from(tableName)
-        .select('*')
-        .eq('user_id', req.user.id)
-        .order('date', { ascending: false });
-
-      if (month && year) {
-        const startDate = new Date(year, month - 1, 1).toISOString().split('T')[0];
-        const endDate = new Date(year, month, 0).toISOString().split('T')[0];
-        query = query.gte('date', startDate).lte('date', endDate);
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
+      const { allRows } = require('../services/financeData');
+      const data = await allRows(() => {
+        let query = supabaseAdmin.from(tableName).select('*').eq('user_id', req.user.id)
+          .order('date', { ascending: false }).order('id');
+        if (month && year) {
+          const { start, end } = monthRange(month, year);
+          query = query.gte('date', start).lte('date', end);
+        }
+        return query;
+      });
 
       // Map snake_case back to camelCase for API compatibility
       const mapped = data.map((row) => mapToApi(row, fieldMap));
@@ -57,30 +54,12 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
     try {
       const { supabaseAdmin } = require('../config/supabase');
 
-      // Required field validation
-      for (const field of requiredSet) {
-        if (!req.body[field]) {
-          return res.status(400).json({
-            message: `${requiredFields.join(', ')} are required`,
-          });
-        }
-      }
-
-      // Build insert data from allowed fields only
-      const insertData = { user_id: req.user.id };
-      for (const field of fieldSet) {
-        if (req.body[field] !== undefined) {
-          const dbField = toDbField(field);
-          insertData[dbField] = field === 'amount' ? parseFloat(req.body[field]) : req.body[field];
-        }
-      }
-
-      const { data, error } = await supabaseAdmin
-        .from(tableName)
-        .insert(insertData)
-        .select()
-        .single();
-
+      let payload;
+      try { payload = validateEntry(kind, req.body); }
+      catch (e) { return res.status(400).json({ message: e.message }); }
+      const { data, error } = await supabaseAdmin.rpc('create_financial_entry', {
+        p_user: req.user.id, p_kind: kind, p_payload: payload, p_key: req.body.clientEntryId || null,
+      });
       if (error) throw error;
 
       res.status(201).json(mapToApi(data, fieldMap));
@@ -96,12 +75,16 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
     try {
       const { supabaseAdmin } = require('../config/supabase');
 
+      if (!UUID.test(req.params.id)) return res.status(400).json({ message: 'Invalid record ID' });
+      let validated;
+      try { validated = validateEntry(kind, req.body, true); }
+      catch (e) { return res.status(400).json({ message: e.message }); }
       // Build update from allowed fields only
       const updateFields = {};
       for (const field of fieldSet) {
-        if (req.body[field] !== undefined) {
+        if (validated[field] !== undefined) {
           const dbField = toDbField(field);
-          updateFields[dbField] = field === 'amount' ? parseFloat(req.body[field]) : req.body[field];
+          updateFields[dbField] = field === 'amount' ? parseFloat(validated[field]) : validated[field];
         }
       }
 
@@ -154,7 +137,16 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
     }
   };
 
-  return { getAll, create, update, remove };
+  const getOne = async (req, res) => {
+    try {
+      if (!UUID.test(req.params.id)) return res.status(400).json({ message: 'Invalid record ID' });
+      const { supabaseAdmin } = require('../config/supabase');
+      const { data, error } = await supabaseAdmin.from(tableName).select('*').eq('id', req.params.id).eq('user_id', req.user.id).single();
+      if (error) throw error;
+      res.json(mapToApi(data, fieldMap));
+    } catch (error) { handleError(res, error, resourceName); }
+  };
+  return { getAll, getOne, create, update, remove };
 };
 
 /**

@@ -1,130 +1,88 @@
-import axios from 'axios';
-import { addToOfflineQueue, getOfflineCache, setOfflineCache, updateOfflineCacheOptimistically } from './syncService';
-import { scheduleLocalNotification } from './notificationService';
-
-// Create axios instance with base URL
+import axios from "axios";
+import {
+  addToOfflineQueue,
+  canQueue,
+  prepareFinancialRequest,
+  getOfflineCache,
+  setOfflineCache,
+  currentOwner,
+} from "./syncService";
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
-  timeout: 60000, // 60s — handles Render free-tier cold starts (~30-50s)
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+  timeout: 60000,
+  headers: { "Content-Type": "application/json" },
 });
-
-// Request interceptor: Attach JWT token to every request
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    if (!navigator.onLine) {
-      if (config.method === 'get') {
-        const cachedData = getOfflineCache(config.url);
-        config.adapter = () => {
-          return Promise.resolve({
-            data: cachedData || (config.url.includes('auth') ? {} : []),
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-            config,
-            request: {}
-          });
-        };
-      } else {
-        addToOfflineQueue(config);
-        updateOfflineCacheOptimistically(config);
-        config.adapter = () => {
-          return Promise.resolve({
-            data: { _id: Date.now().toString(), message: 'Offline mock success' },
-            status: 200,
-            statusText: 'OK',
-            headers: {},
-            config,
-            request: {}
-          });
-        };
-      }
-    }
-
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-// Response interceptor: Handle 401 (auto-logout)
-// Only logout on real 401 from server, NOT on network errors (Render cold start)
+const response = (config, data, offline = false) => ({
+  data,
+  status: 200,
+  statusText: "OK",
+  headers: {},
+  config,
+  request: {},
+  offline,
+});
+const offline = (config) => {
+  if (config.method === "get") {
+    const cached = getOfflineCache(config.url, config.params, config.owner);
+    if (cached !== undefined) return response(config, cached, true);
+  } else if (canQueue(config)) {
+    addToOfflineQueue(config);
+    const payload =
+      typeof config.data === "string" ? JSON.parse(config.data) : config.data;
+    return response(
+      config,
+      { ...payload, _id: `pending:${config.queueId}`, pending: true },
+      true,
+    );
+  }
+  throw new Error(
+    "No connection. This action needs the server; please try again when online.",
+  );
+};
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  prepareFinancialRequest(config);
+  if (!navigator.onLine) config.adapter = async () => offline(config);
+  return config;
+});
 api.interceptors.response.use(
-  (response) => {
-    if (response.config.method === 'get') {
-      setOfflineCache(response.config.url, response.data);
-    } else if (response.config.method === 'post' || response.config.method === 'put' || response.config.method === 'delete') {
-      // Dynamic notification messages based on endpoint
-      const entityMatch = response.config.url.match(/api\/([^/]+)/);
-      if (entityMatch) {
-         let action = response.config.method === 'post' ? 'added' : (response.config.method === 'put' ? 'updated' : 'removed');
-         let entity = entityMatch[1];
-         // Simple capitalize and generic message
-         entity = entity.charAt(0).toUpperCase() + entity.slice(1);
-         scheduleLocalNotification('Action Successful!', `${entity} successfully ${action}.`);
-      }
+  (result) => {
+    if (!result.offline && result.config.owner === currentOwner()) {
+      if (result.config.method === "get")
+        setOfflineCache(
+          result.config.url,
+          result.data,
+          result.config.params,
+          result.config.owner,
+        );
+      else window.dispatchEvent(new Event("finance-synced"));
     }
-    return response;
+    return result;
   },
   (error) => {
-    // error.response missing = network error / timeout (server sleeping or bad connection)
-    if (!error.response) {
-      if (error.config.method === 'get') {
-        const cachedData = getOfflineCache(error.config.url);
-        return Promise.resolve({
-          data: cachedData || (error.config.url.includes('auth') ? {} : []),
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config: error.config,
-          request: {}
-        });
-      } else {
-        addToOfflineQueue(error.config);
-        updateOfflineCacheOptimistically(error.config);
-        return Promise.resolve({
-          data: { _id: Date.now().toString(), message: 'Offline mock success' },
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config: error.config,
-          request: {}
-        });
+    if (!error.response && error.config) {
+      try {
+        return Promise.resolve(offline(error.config));
+      } catch (e) {
+        return Promise.reject(e);
       }
     }
-
-    // error.response exists = server replied with 4xx/5xx
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      if (window.location.pathname !== '/login' && window.location.pathname !== '/signup') {
-        window.location.href = '/login';
-      }
+    if (
+      error.response?.status === 401 &&
+      !error.config?.url?.includes("/auth/login")
+    ) {
+      localStorage.removeItem("token");
+      if (!["/login", "/signup"].includes(window.location.pathname))
+        window.location.href = "/login";
     }
     return Promise.reject(error);
-  }
+  },
 );
-
-export const getGoogleAuthUrl = (source = 'web') => {
-  const base = import.meta.env.VITE_API_URL || 'http://localhost:5001';
-  // Remove trailing slash if any
-  const cleanBase = base.replace(/\/$/, '');
-  
-  let url = '';
-  // If the base URL already includes /api, just append /auth/google
-  if (cleanBase.endsWith('/api')) {
-    url = `${cleanBase}/auth/google`;
-  } else {
-    // Otherwise append /api/auth/google
-    url = `${cleanBase}/api/auth/google`;
-  }
-
-  return `${url}?source=${source}`;
+export const getGoogleAuthUrl = (source = "web") => {
+  const base = (
+    import.meta.env.VITE_API_URL || "http://localhost:5001"
+  ).replace(/\/$/, "");
+  return `${base.endsWith("/api") ? base : `${base}/api`}/auth/google?source=${source}`;
 };
-
 export default api;

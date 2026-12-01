@@ -1,144 +1,17 @@
-import { useState, useEffect } from 'react';
-import { getIncome, createIncome, updateIncome } from '../../services/incomeService';
-import { formatCurrency } from '../../utils/helpers';
+import { useEffect, useState } from 'react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { FiEdit2, FiCheck, FiX } from 'react-icons/fi';
-
-const IncomeSection = ({ month, year, onDataChange }) => {
-  const [income, setIncome] = useState(null);
-  const [amount, setAmount] = useState('');
-  const [editing, setEditing] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => { fetchIncome(); }, [month, year]);
-
-  const fetchIncome = async () => {
-    setLoading(true);
-    try {
-      const res = await getIncome(month, year);
-      if (res.data.length > 0) {
-        setIncome(res.data[0]);
-        setAmount(res.data[0].amount.toString());
-      } else {
-        setIncome(null);
-        setAmount('');
-      }
-    } catch {
-      toast.error('Failed to load income');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!amount || parseFloat(amount) < 0) {
-      toast.error('Enter a valid amount');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      if (income) {
-        await updateIncome(income._id, { amount: parseFloat(amount) });
-        toast.success('Income updated');
-      } else {
-        await createIncome({ amount: parseFloat(amount), month, year });
-        toast.success('Income added');
-      }
-      setEditing(false);
-      fetchIncome();
-      onDataChange();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to save');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCancel = () => {
-    setEditing(false);
-    setAmount(income ? income.amount.toString() : '');
-  };
-
-  if (loading) {
-    return (
-      <div
-        className="rounded-[24px] p-6 animate-pulse card-shadow"
-        style={{ backgroundColor: 'var(--color-surface)', border: 'none' }}
-      >
-        <div className="h-4 rounded w-28 mb-3" style={{ backgroundColor: 'var(--color-surface-hover)' }} />
-        <div className="h-8 rounded w-24" style={{ backgroundColor: 'var(--color-surface-hover)' }} />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="rounded-[24px] p-6 card-shadow"
-      style={{ backgroundColor: 'var(--color-surface)', border: 'none' }}
-    >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-[14px] font-semibold tracking-tight" style={{ color: 'var(--color-text-secondary)' }}>
-          Monthly Income
-        </span>
-        {income && !editing && (
-          <button
-            onClick={() => setEditing(true)}
-            className="p-1.5 rounded-full transition-colors tap-effect"
-            style={{ color: 'var(--color-text-muted)' }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--color-text)'; e.currentTarget.style.backgroundColor = 'var(--color-surface-hover)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--color-text-muted)'; e.currentTarget.style.backgroundColor = 'transparent'; }}
-          >
-            <FiEdit2 size={16} />
-          </button>
-        )}
-      </div>
-
-      {!income || editing ? (
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0.00"
-            min="0"
-            step="0.01"
-            autoFocus
-            className="flex-1 max-w-50 px-4 py-2 text-[15px] rounded-xl outline-none"
-            style={{
-              backgroundColor: 'var(--color-surface-alt)',
-              color: 'var(--color-text)',
-            }}
-          />
-          <button
-            onClick={handleSave}
-            disabled={submitting}
-            className="p-2.5 rounded-xl transition-colors tap-effect"
-            style={{ backgroundColor: 'var(--color-accent)', color: 'var(--color-surface)' }}
-          >
-            {submitting ? (
-              <div className="w-4 h-4 border-2 rounded-full animate-spin" style={{ borderColor: 'var(--color-surface)', borderTopColor: 'transparent' }} />
-            ) : (
-              <FiCheck size={16} className="stroke-[2.5px]" />
-            )}
-          </button>
-          {editing && (
-            <button
-              onClick={handleCancel}
-              className="p-2.5 rounded-xl transition-colors tap-effect"
-              style={{ backgroundColor: 'var(--color-surface-hover)', color: 'var(--color-text-secondary)' }}
-            >
-              <FiX size={16} className="stroke-[2.5px]" />
-            </button>
-          )}
-        </div>
-      ) : (
-        <p className="text-[28px] font-bold tracking-tight tabular-nums mt-1" style={{ color: 'var(--color-text)' }}>
-          {formatCurrency(income.amount)}
-        </p>
-      )}
-    </div>
-  );
-};
-
-export default IncomeSection;
+import { getIncome, deleteIncome } from '../../services/incomeService';
+import { formatCurrency, formatDate } from '../../utils/helpers';
+import QuickEntry from '../finance/QuickEntry';
+import ConfirmModal from '../common/ConfirmModal';
+export default function IncomeSection({ month, year, onDataChange }) {
+  const [rows, setRows] = useState([]), [loading, setLoading] = useState(true), [editing, setEditing] = useState(null), [open, setOpen] = useState(false), [deleting, setDeleting] = useState(null), [error, setError] = useState('');
+  const load = async () => { try { const r = await getIncome(month, year); setRows(r.data); setError(''); } catch (e) { setError(e.response?.data?.message || 'Could not load income'); } finally { setLoading(false); } };
+  useEffect(() => { setLoading(true); load(); }, [month, year]);
+  const remove = async () => { try { await deleteIncome(deleting); setDeleting(null); toast.success('Income deleted'); load(); onDataChange(); } catch (e) { toast.error(e.response?.data?.message || 'Could not delete'); } };
+  return <section className="finance-panel"><div className="finance-row"><div><h2>Income</h2></div><button className="finance-primary" onClick={() => { setEditing(null); setOpen(true); }}><Plus size={16}/>Add income</button></div>
+    {error ? <p className="finance-error">{error}</p> : loading ? <p className="finance-empty">Loading income…</p> : !rows.length ? <p className="finance-empty">Add your first income entry for this month.</p> : rows.map(r => <div className="history-item" key={r._id}><div className="history-description"><strong>{r.title}</strong><p>{formatDate(r.date)}{r.legacyIncomeId ? ' · imported monthly total' : ''}</p></div><strong className="credit">+{formatCurrency(r.amount)}</strong><button className="finance-icon-button" aria-label={`Edit ${r.title}`} onClick={() => { setEditing(r); setOpen(true); }}><Pencil size={16}/></button><button className="finance-icon-button" aria-label={`Delete ${r.title}`} onClick={() => setDeleting(r._id)}><Trash2 size={16}/></button></div>)}
+    {open && <QuickEntry initialType="income" entry={editing} onClose={() => setOpen(false)} onSaved={() => { load(); onDataChange(); }}/>}<ConfirmModal isOpen={!!deleting} onClose={() => setDeleting(null)} onConfirm={remove} title="Delete income" message="Remove this income entry from your tracking totals?"/>
+  </section>;
+}

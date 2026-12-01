@@ -1,3 +1,4 @@
+import { todayIndia } from '../../services/financeService';
 import { useState, useEffect } from 'react';
 import {
   getBorrows,
@@ -24,7 +25,7 @@ const BorrowSection = ({ month, year, onDataChange, preview = false, onViewAll }
   const [formData, setFormData] = useState({
     personName: '',
     amount: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayIndia(),
     reason: '',
   });
 
@@ -43,7 +44,7 @@ const BorrowSection = ({ month, year, onDataChange, preview = false, onViewAll }
   };
 
   const resetForm = () => {
-    setFormData({ personName: '', amount: '', date: new Date().toISOString().split('T')[0], reason: '' });
+    setFormData({ personName: '', amount: '', date: todayIndia(), reason: '' });
     setShowForm(false);
     setEditingId(null);
   };

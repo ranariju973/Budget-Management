@@ -1,3 +1,4 @@
+import { todayIndia } from '../../services/financeService';
 import { useState, useEffect } from 'react';
 import {
   getExpenses,
@@ -22,7 +23,7 @@ const ExpenseSection = ({ month, year, onDataChange, preview = false, onViewAll 
   const [formData, setFormData] = useState({
     title: '',
     amount: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayIndia(),
   });
 
   useEffect(() => { fetchExpenses(); }, [month, year]);
@@ -40,7 +41,7 @@ const ExpenseSection = ({ month, year, onDataChange, preview = false, onViewAll 
   };
 
   const resetForm = () => {
-    setFormData({ title: '', amount: '', date: new Date().toISOString().split('T')[0] });
+    setFormData({ title: '', amount: '', date: todayIndia() });
     setShowForm(false);
     setEditingId(null);
   };

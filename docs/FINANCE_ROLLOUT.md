@@ -1,6 +1,6 @@
 # FinKart manual finance rollout
 
-The manual finance migration was applied to the connected Supabase project on 2 December 2026. Verification found 25 legacy income rows migrated with zero amount or date mismatches. The backend successfully read the new dashboard data. Deployment of the updated backend and website is still required.
+The manual finance migration was applied to the connected Supabase project on 2 December 2026. Verification found 25 legacy income rows migrated with zero amount or date mismatches. The backend successfully read the new dashboard data. The deployed website bundle contains the updated manual dashboard, and the live backend exposes the authenticated income-entry and transaction routes.
 
 ## Upgrade the shared database
 
@@ -32,7 +32,9 @@ For browser tests, set `PLAYWRIGHT_CHROME_PATH` to the installed Chrome executab
 
 **Budget balance** is the selected month’s income minus expenses and unpaid lends made in that month. The expense generated when a borrow is repaid counts once. **Today’s credits** include income, new borrowing and repayments received on lends. **Today’s debits** include expenses, new lends and repayments made on borrows. The activity day changes at midnight in India, including while a historical month is selected. For example, borrowing ₹100 adds ₹100 to today’s credits while the budget balance stays the same.
 
-The signed ARM64 test APK is available at `artifacts/FinKart-Preview.apk` and `frontend/public/FinKart-Preview.apk`. Its package signature was verified. Automated backend, browser, Expo lint/typecheck and gesture checks passed. Physical-phone overlay, sensor, permissions and background-sync checks remain pending.
+The signed ARM64 test APK is available locally at `artifacts/FinKart-Preview.apk`. Its package signature was verified. Automated backend, browser, Expo lint/typecheck and gesture checks passed. Physical-phone overlay, sensor, permissions and background-sync checks remain pending.
+
+The website's `/FinKart-Preview.apk` download uses the redirect in `frontend/vercel.json` to a versioned object in the public `android-previews` Supabase Storage bucket. Only release binaries belong in this bucket. Financial records remain separate, and client uploads are not granted. The APK is not committed to Git, so a local copy in `frontend/public/` alone does not publish it through a Git-based Vercel deployment.
 
 ## Install the Android preview
 
@@ -50,7 +52,13 @@ cd android
 ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
-The APK is written to `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to `frontend/public/FinKart-Preview.apk` before building the website to include the Android download. This generated binary is ignored by Git. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
+The APK is written to `mobile/android/app/build/outputs/apk/release/app-release.apk`. Verify the package signature with Android SDK `apksigner verify` before publishing. From the repository root, publish using the existing private backend Supabase settings:
+
+```sh
+node backend/scripts/publish-android-preview.js mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+The publisher uploads to an immutable SHA-256 path, downloads the public object to verify its hash, then updates the Vercel download redirect. Deploy the updated `frontend/vercel.json` to activate it. No backend credentials are written to the redirect or APK. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
 
 ## Physical phone checks
 

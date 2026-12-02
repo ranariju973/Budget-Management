@@ -3,6 +3,16 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/FinKart-Preview.apk",
+      "destination": "https://bffxvyxlvfwoimnvautg.supabase.co/storage/v1/object/public/android-previews/df24f8a896aeae575f529f14bf3d51856c56eb8292ba39933f2140828dafd98b/FinKart-Preview.apk?download=FinKart-Preview.apk",
+      "permanent": false
+    }
   ]
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { nativeAvailable } from '../services/nativeBridge';
 import api from '../services/api';
 
 // Base64Url to Uint8Array converter for VAPID key
@@ -27,7 +28,7 @@ const urlBase64ToUint8Array = (base64String) => {
 const useExpenseReminder = () => {
   useEffect(() => {
     // Skip if browser doesn't support Service Workers or Push API
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    if (nativeAvailable() || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       console.warn('Push messaging is not supported by this browser.');
       return;
     }
@@ -43,7 +44,7 @@ const useExpenseReminder = () => {
         }
 
         // Register Service Worker
-        const registration = await navigator.serviceWorker.register('/sw.js');
+        const registration = await navigator.serviceWorker.register(import.meta.env.PROD ? '/service-worker.js' : '/sw.js');
         await navigator.serviceWorker.ready;
 
         // Check for existing subscription to avoid unnecessary API calls

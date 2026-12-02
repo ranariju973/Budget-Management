@@ -38,13 +38,13 @@ export default function Hero({
             accessible={false}
           >
             <Defs>
-              <LinearGradient id="blue" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop stopColor="#09234f" />
-                <Stop offset=".55" stopColor="#1657a7" />
-                <Stop offset="1" stopColor="#428ecb" />
+              <LinearGradient id="ember" x1="0%" y1="0%" x2="100%" y2="100%">
+                <Stop stopColor="#5a0000" />
+                <Stop offset=".55" stopColor="#a10e03" />
+                <Stop offset="1" stopColor="#ee7a2f" />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" height="100%" fill="url(#blue)" />
+            <Rect width="100%" height="100%" fill="url(#ember)" />
           </Svg>
           {copy}
         </>
@@ -53,9 +53,9 @@ export default function Hero({
   );
 }
 const styles = StyleSheet.create({
-  hero: { borderRadius: 28, overflow: "hidden", backgroundColor: "#123b7a" },
+  hero: { borderRadius: 28, overflow: "hidden", backgroundColor: "#a10e03" },
   copy: { padding: 23, gap: 8 },
-  brand: { color: "#d2e7ff", fontWeight: "700", fontSize: 15 },
+  brand: { color: "#ffe0ca", fontWeight: "700", fontSize: 15 },
   title: {
     color: "#fff",
     fontSize: 35,
@@ -63,6 +63,6 @@ const styles = StyleSheet.create({
     letterSpacing: -1.5,
     fontWeight: "700",
   },
-  subtitle: { color: "#e5f0ff", fontSize: 14 },
-  scrim: { backgroundColor: "rgba(6,28,66,.53)", paddingTop: 86 },
+  subtitle: { color: "#fff2e8", fontSize: 14 },
+  scrim: { backgroundColor: "rgba(76,12,0,.4)", paddingTop: 86 },
 });

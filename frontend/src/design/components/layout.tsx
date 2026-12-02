@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Bell, ChevronLeft, ChevronRight, HandCoins, Handshake, Plus } from 'lucide-react'
-import { monthLabel, monthTotals, pctChange, shiftMonth } from '../data'
+import { monthLabel, pctChange, shiftMonth } from '../data'
 import { useStore } from '../store'
 import { Avatar, Card, Delta, Money, cx } from './ui'
 
@@ -52,7 +52,7 @@ export function Hero({
             <Bell className="size-[18px]" strokeWidth={1.7} />
             <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-amber-300 ring-2 ring-[#a10e03]" />
           </button>
-          <button onClick={() => openQuickAdd()} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:bg-white/90 sm:px-4" aria-label="Quick add">
+          <button onClick={() => openQuickAdd()} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:bg-white/90 active:scale-[.97] sm:px-4" aria-label="Quick add">
             <Plus className="size-4" strokeWidth={2.2} />
             <span className="hidden sm:inline">Quick add</span>
           </button>
@@ -78,7 +78,7 @@ export function Overlap({ children }: { children: ReactNode }) {
 
 export function HeroBtn({ children, onClick, icon: Icon }: { children: ReactNode; onClick?: () => void; icon?: typeof Plus }) {
   return (
-    <button onClick={onClick} className="inline-flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 active:translate-y-0 md:min-w-[200px]">
+    <button onClick={onClick} className="inline-flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 active:translate-y-0 active:scale-[.97] md:min-w-[200px]">
       {Icon && <Icon className="size-4" strokeWidth={1.9} />}
       {children}
     </button>
@@ -104,21 +104,21 @@ const SUMMARY = [
 ] as const
 
 export function SummaryCards({ grid = 'grid-cols-2 lg:grid-cols-4' }: { grid?: string }) {
-  const { txs, month, go } = useStore()
-  const cur = monthTotals(txs, month)
-  const prev = monthTotals(txs, shiftMonth(month, -1))
+  const { totalsFor, loading, month, go } = useStore()
+  const cur = useMemo(() => totalsFor(month), [totalsFor, month])
+  const prev = useMemo(() => totalsFor(shiftMonth(month, -1)), [totalsFor, month])
   const target = { income: 'income', expense: 'expenses', borrowed: 'borrowing', lent: 'lending' } as const
   return (
     <div className={cx('grid gap-3', grid)}>
       {SUMMARY.map(({ key, label, icon: Icon, upGood }) => (
         <button key={key} onClick={() => go(target[key])} className="text-left">
-          <Card className="flex h-full flex-col justify-between gap-6 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/5 md:gap-10">
+          <Card className="flex h-full flex-col justify-between gap-6 transition transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(.16,1,.3,1)] hover:-translate-y-[3px] hover:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.08)] md:gap-10">
             <div className="flex items-start justify-between">
               <span className="text-[17px] font-medium tracking-[-0.02em] md:text-xl">{label}</span>
               <Icon className="size-[18px] text-muted" strokeWidth={1.6} />
             </div>
             <div>
-              <Money value={cur[key]} className="block text-[26px] font-medium tracking-[-0.04em] md:text-[34px]" />
+              {loading ? <span className="finance-skeleton block h-8 w-3/4 rounded-xl" /> : <Money countUp value={cur[key]} className="block text-[26px] font-medium tracking-[-0.04em] md:text-[34px]" />}
               <div className="mt-1.5">
                 <Delta value={pctChange(cur[key], prev[key])} upIsGood={upGood} suffix="vs last month" />
               </div>

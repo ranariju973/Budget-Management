@@ -1,4 +1,4 @@
-import { categoryTotals, dailySeries, monthLabel, monthTotals, recentMonths, shiftMonth } from '../../data'
+import { categoryTotals, dailySeries, monthLabel, recentMonths, shiftMonth } from '../../data'
 import { useStore } from '../../store'
 import { Bubbles, WaveChart } from '../charts'
 import { Hero, Overlap, SummaryCards } from '../layout'
@@ -7,13 +7,13 @@ import { ChartPie } from 'lucide-react'
 import { Empty } from '../ui'
 
 export default function Analytics() {
-  const { txs, month } = useStore()
+  const { txs, month, totalsFor } = useStore()
   const cats = categoryTotals(txs, month)
   const prevMap = Object.fromEntries(categoryTotals(txs, shiftMonth(month, -1)).map((c) => [c.name, c.value]))
-  const total = monthTotals(txs, month).expense
+  const total = totalsFor(month).expense
   const mon = monthLabel(month, 'short').split(' ')[0]
   const daily = dailySeries(txs, month, 'expense', true).map((d) => ({ ...d, label: `${mon} ${d.label}` }))
-  const series = recentMonths(6).map((m) => ({ m, ...monthTotals(txs, m) }))
+  const series = recentMonths(6).map((m) => ({ m, ...totalsFor(m) }))
   const maxSeries = Math.max(...series.flatMap((s) => [s.income, s.expense]), 1)
   const maxCmp = Math.max(...cats.map((c) => Math.max(c.value, prevMap[c.name] ?? 0)), 1)
 

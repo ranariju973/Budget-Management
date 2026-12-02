@@ -11,8 +11,27 @@
   "redirects": [
     {
       "source": "/FinKart-Preview.apk",
-      "destination": "https://bffxvyxlvfwoimnvautg.supabase.co/storage/v1/object/public/android-previews/4b3df3cfe41c37ea71ff2bc3844c05801cdff12604bbd714489ae4f716b5007e/FinKart-Preview.apk?download=FinKart-Preview.apk",
+      "destination": "https://bffxvyxlvfwoimnvautg.supabase.co/storage/v1/object/public/android-previews/9f9b03642dc4cc93c57600a64a6a84167d939c98991459282c11a0d51dc8f3bc/FinKart-Preview.apk?download=FinKart-Preview.apk",
       "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://backend-b9e9.onrender.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "FinKart",
+  "short_name": "FinKart",
+  "description": "Budget and transaction tracking",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#efedeb",
+  "theme_color": "#5a0000",
+  "icons": [{ "src": "/logo.png", "sizes": "1024x1024", "type": "image/jpeg" }]
+}

@@ -133,10 +133,10 @@ function AuthForm({ signup, onAuth, onGoogle, onSwitch }: { signup: boolean; onA
             </button>
           </div>
         </Field>
-        {error && <p className="text-sm text-debit max-md:text-amber-200">{error}</p>}
+        {error && <p role="alert" className="text-sm text-debit max-md:text-amber-200">{error}</p>}
         <div className="flex gap-2 pt-2">
           <button disabled={busy} type="submit" className="h-12 flex-1 rounded-full bg-ink shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] text-[15px] font-medium text-card transition hover:opacity-85">
-            {signup ? 'Create account' : 'Sign in'}
+            {busy ? <Loader label={signup ? 'Creating account' : 'Signing in'} /> : signup ? 'Create account' : 'Sign in'}
           </button>
           <button disabled={busy} type="submit" aria-label="Continue" className="bg-ember grid size-12 place-items-center rounded-full text-white max-md:!bg-white max-md:text-ember-600">
             <ArrowRight className="size-5" stroke="var(--color-white)" />

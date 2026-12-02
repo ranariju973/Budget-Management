@@ -38,7 +38,9 @@ const sanitize = (obj) => {
     if (key.charCodeAt(0) === 36 /* $ */ || key.indexOf('.') !== -1) continue;
 
     const value = obj[key];
-    if (typeof value === 'string') {
+    if (key === 'password' && typeof value === 'string') {
+      clean[key] = value;
+    } else if (typeof value === 'string') {
       // Single pass: strip null bytes → trim → strip HTML
       clean[key] = stripHtml(value.replace(NULL_BYTE_RE, '').trim());
     } else if (typeof value === 'object') {

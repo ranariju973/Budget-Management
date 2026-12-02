@@ -9,7 +9,7 @@ const passport = require('passport');
 // Load environment variables FIRST before any other imports that might need them
 dotenv.config();
 
-const { apiLimiter, authLimiter } = require('./middleware/rateLimiter');
+const { apiLimiter } = require('./middleware/rateLimiter');
 const { sanitizeInput } = require('./middleware/sanitize');
 const { initCronJobs } = require('./services/cronJobs');
 
@@ -36,19 +36,20 @@ app.use(helmet());
 app.use(compression());
 
 // CORS: restrict origins in production
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',')
-  : ['http://localhost:5173', 'http://localhost:5174'];
+const allowedOrigins = new Set([
+  process.env.FRONTEND_URL,
+  'https://finkert.vercel.app',
+  ...(process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://localhost:5174').split(','),
+].filter(Boolean).map(value => value.trim().replace(/\/$/, '')));
 
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (mobile apps, curl, server-to-server)
     if (!origin) return callback(null, true);
-    // Allow exact matches + any *.vercel.app subdomain
-    if (allowedOrigins.includes(origin) || /\.vercel\.app$/.test(origin)) {
+    if (allowedOrigins.has(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      callback(Object.assign(new Error('Origin is not allowed'), { status: 403 }));
     }
   },
   credentials: true,
@@ -71,8 +72,12 @@ app.use(hpp());
 // Rate limiting — global
 app.use('/api', apiLimiter);
 
-// Stricter rate limit on auth routes (brute force protection)
-app.use('/api/auth', authLimiter);
+// Do not let shared HTTP caches retain credentials or finance responses.
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  next();
+});
 
 // Disable X-Powered-By header (Helmet does this too, but belt & suspenders)
 app.disable('x-powered-by');

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Goal, Group, Tx, TxType } from './data'
+import type { Goal, Group, MetricTotals, Tx, TxType } from './data'
 
 export type Section =
   | 'dashboard'
@@ -13,17 +13,21 @@ export type Section =
   | 'analytics'
   | 'split'
 
-export type User = { name: string; email: string }
+export type User = { _id?: string; id?: string; name: string; email: string }
 
 export type Store = {
   summary?: any
   daily?: any
   busy?: boolean
+  loading: boolean
   refresh: () => Promise<void>
   join: (code: string) => Promise<boolean>
   user: User
   txs: Tx[]
   activityTxs: Tx[]
+  totalsFor: (month: string) => MetricTotals
+  pending: Tx[]
+  freshId: string
   setTxs: (next: React.SetStateAction<Tx[]>) => Promise<boolean>
   month: string
   setMonth: (m: string) => void

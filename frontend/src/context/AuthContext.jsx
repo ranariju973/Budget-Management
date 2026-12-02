@@ -1,5 +1,6 @@
 import { nativeAvailable, nativeRequest } from '../services/nativeBridge';
 import { createContext, useContext, useState, useEffect } from 'react';
+import { clearOfflineCache } from '../services/syncService';
 import api from '../services/api';
 
 const AuthContext = createContext();
@@ -36,13 +37,16 @@ export const AuthProvider = ({ children }) => {
 
   // Hydrate user from token on mount
   useEffect(() => {
+    let active = true;
     const loadUser = async () => {
       if (token) {
         try {
           const res = await api.get('/auth/me');
+          if (!active) return;
           setUser(res.data);
           localStorage.setItem(`finkart:user:${decodeToken(token)?.id}`, JSON.stringify(res.data));
         } catch (error) {
+          if (!active) return;
           // Only log out if the server explicitly says our token is invalid (401)
           if (error.response && error.response.status === 401) {
             localStorage.removeItem('token');
@@ -57,9 +61,10 @@ export const AuthProvider = ({ children }) => {
           }
         }
       }
-      setLoading(false);
+      if (active) setLoading(false);
     };
     loadUser();
+    return () => { active = false; };
   }, [token]);
 
   const login = async (email, password) => {
@@ -86,6 +91,11 @@ export const AuthProvider = ({ children }) => {
     if (nativeAvailable()) nativeRequest("/native/logout", "POST").catch(() => {});
     localStorage.removeItem('token');
     localStorage.removeItem('user_cache');
+    const owner = decodeToken(token)?.id;
+    if (owner) {
+      localStorage.removeItem(`finkart:user:${owner}`);
+      void clearOfflineCache(owner);
+    }
     delete api.defaults.headers.common['Authorization'];
     setToken(null);
     setUser(null);

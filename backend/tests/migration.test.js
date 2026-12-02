@@ -70,6 +70,12 @@ for (const preview of [false, true]) test(`manual finance on ${preview ? 'email 
     assert.equal(dated.due_date, '2026-12-01');
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202133356_finance_design_fields.sql'), 'utf8'));
     assert.equal((await create(user, 'expense', payload, key)).id, record.id);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202210854_monthly_finance_rollups.sql'), 'utf8'));
+    const totals = (await db.query("SELECT income, expense, borrowed, lent, outstanding_lent FROM manual_monthly_totals WHERE user_id=$1 AND month_start='2026-11-01'", [user])).rows[0];
+    assert.deepEqual(Object.values(totals).map(Number), [125.25, 27.5, 15, 20, 20]);
+    await db.exec('SET ROLE authenticated');
+    await assert.rejects(db.query('SELECT * FROM manual_monthly_totals'), /permission denied/);
+    await db.exec('RESET ROLE');
     const code = randomUUID();
     await db.query('INSERT INTO mobile_oauth_requests(state_hash,challenge,code_hash,user_id,expires_at) VALUES($1,$2,$3,$4,now()+interval \'1 minute\')', ['state', 'challenge', code, user]);
     assert.equal((await db.query('SELECT consume_mobile_oauth_code($1,$2) AS uid', [code, 'challenge'])).rows[0].uid, user);

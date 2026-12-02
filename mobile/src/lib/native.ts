@@ -39,5 +39,6 @@ export default requireNativeModule<{
   clearAccountData(): Promise<void>;
   openOverlaySettings(): void;
   setShake(enabled: boolean): void;
+  protectScreens(): void;
   resume(): void;
 }>("FinKartNative");

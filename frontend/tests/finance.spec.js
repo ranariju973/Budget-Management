@@ -3,9 +3,9 @@ const user = '00000000-0000-4000-8000-000000000001';
 const token = id => `test.${Buffer.from(JSON.stringify({ id, exp: 4102444800 })).toString('base64url')}.test`;
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-async function setup(page, day = today) {
+async function setup(page, day = today, extraExpenses = []) {
   const incomes = [{ _id: 'salary', title: 'Pay day', category: 'Salary', amount: 1000, date: day }];
-  const expenses = [{ _id: 'groceries', title: 'Weekend groceries', category: 'Groceries', amount: 100, date: day }];
+  const expenses = [{ _id: 'groceries', title: 'Weekend groceries', category: 'Groceries', amount: 100, date: day }, ...extraExpenses];
   await page.addInitScript(t => localStorage.setItem('token', t), token(user));
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
@@ -20,10 +20,29 @@ async function setup(page, day = today) {
         incomes.unshift(data);
       } else data = incomes;
     } else if (url.pathname.endsWith('/expenses')) data = expenses;
+    else if (url.pathname.endsWith('/transactions')) {
+      const rows = [...incomes.map(row => ({ ...row, record_type: 'income' })), ...expenses.map(row => ({ ...row, record_type: 'expense' }))]
+        .filter(row => !url.searchParams.get('recordType') || row.record_type === url.searchParams.get('recordType'))
+        .filter(row => !url.searchParams.has('month') || Number(row.date.slice(5, 7)) === Number(url.searchParams.get('month')));
+      const limit = Number(url.searchParams.get('limit'));
+      const currentPage = Number(url.searchParams.get('page'));
+      data = {
+        results: rows.slice((currentPage - 1) * limit, currentPage * limit).map(row => ({
+          ...row, id: row.record_type + ':' + row._id, record_id: row._id, type: row.record_type,
+        })),
+        pagination: { total: rows.length, totalPages: Math.ceil(rows.length / limit) },
+      };
+    }
+    else if (url.pathname.endsWith('/summary/months')) {
+      const income = incomes.reduce((sum, item) => sum + Number(item.amount), 0);
+      const expense = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
+      data = [{ key: day.slice(0, 7), income, expense, borrowed: 0, lent: 0, remainingBalance: income - expense }];
+    }
     else if (url.pathname.endsWith('/dashboard')) {
       const current = Number(day.slice(5, 7)) === Number(url.searchParams.get('month'));
       const added = incomes.slice(0, -1).reduce((sum, item) => sum + Number(item.amount), 0);
       data = {
+        incomes: current ? incomes : [], expenses: current ? expenses : [],
         summary: { remainingBalance: current ? 900 + added : 400 },
         dailyActivity: { date: day, credits: 1000 + added, debits: 100 },
       };
@@ -98,4 +117,47 @@ test('India midnight resets daily activity and preserves history', async ({ page
   await page.clock.runFor(10200);
   await expect(page.getByText('+₹0.00', { exact: true })).toBeVisible();
   await expect(page.getByText('Pay day')).toBeVisible();
+});
+
+test('History requests only one page and filters at the API', async ({ page }) => {
+  const allRequests = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith('/transactions')) allRequests.push(url.searchParams);
+  });
+  await setup(page, today, Array.from({length: 12}, (_, i) => ({
+    _id: 'expense' + i, title: 'Extra expense ' + i, amount: i + 1, date: today,
+  })));
+  await page.getByRole('button', { name: 'View all' }).click();
+  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  expect(allRequests.some(q => q.get('page') === '2' && q.get('limit') === '8')).toBe(true);
+  await page.getByRole('button', { name: 'Income', exact: true }).last().click();
+  await expect(page.getByText('1 matching')).toBeVisible();
+  expect(allRequests.some(q => q.get('page') === '1' && q.get('recordType') === 'income')).toBe(true);
+});
+
+test('Quick Add renders an optimistic entry and rolls it back after a rejection', async ({ page }) => {
+  await setup(page);
+  await expect(page.getByText('₹900.00', { exact: true })).toBeVisible();
+  let rejectSave;
+  const waitForRejection = new Promise(resolve => { rejectSave = resolve; });
+  await page.route('**/api/expenses', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await waitForRejection;
+    await route.fulfill({ status: 400, json: { message: 'Server rejected test entry' } });
+  });
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Title').fill('Optimistic lunch');
+  await dialog.getByLabel('Amount').fill('20');
+  await dialog.getByRole('button', { name: 'Add expense', exact: true }).click();
+  try {
+    await expect(page.getByText('Optimistic lunch', { exact: true })).toBeVisible();
+    await expect(page.getByText('₹880.00', { exact: true })).toBeVisible();
+  } finally { rejectSave(); }
+  await expect(page.getByText('Server rejected test entry')).toBeVisible();
+  await expect(page.getByText('Optimistic lunch', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('₹900.00', { exact: true })).toBeVisible();
 });

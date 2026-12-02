@@ -14,6 +14,6 @@ const result = await build({
 const outputs = result.output || result[0].output;
 const js = outputs.find(file => file.type === 'chunk').code;
 const css = outputs.filter(file => file.fileName.endsWith('.css')).map(file => file.source).join('\n');
-const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + css + '</style></head><body><div id="root"></div><script>__FINKART_BOOTSTRAP__</script><script>' + js.replaceAll('</script', '<\\/script') + '</script></body></html>';
+const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; font-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + css + '</style></head><body><div id="root"></div><script>__FINKART_BOOTSTRAP__</script><script>' + js.replaceAll('</script', '<\\/script') + '</script></body></html>';
 await fs.writeFile(path.resolve(import.meta.dirname,'../src/designHtml.ts'), 'export default ' + JSON.stringify(html) + ';\n');
 console.log('Bundled shared design into the Android app (' + Math.round(html.length / 1024) + ' KB).');

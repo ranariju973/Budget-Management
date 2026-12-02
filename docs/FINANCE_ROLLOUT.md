@@ -40,7 +40,9 @@ The website's `/FinKart-Preview.apk` download uses the redirect in `frontend/ver
 
 Install the standalone **FinKart Preview** APK on an ARM64 Android phone running Android 8 or later. The preview uses package ID `com.budget.app.expo` and installs alongside the existing Capacitor app. A locally built preview uses a development signing key. Use a permanent signing key for store distribution.
 
-Choose **Profile → Shake Quick Add**, allow display over other apps, then tap **Enable shake** and allow notifications. With the screen unlocked, shake twice, select **Expense**, **Borrow** or **Lend**, enter a title or person and amount, then save. The date defaults to today and is editable. Income is available from Home and Add. The ongoing notification includes Pause. Open FinKart once after a reboot or force-stop to resume an enabled shortcut.
+Open the avatar menu and choose **Shake, reminders & sync**. Allow display over other apps and notifications, then enable shake. With the screen on, shake twice and choose **Expense**, **Income**, **Borrow** or **Lend**. If you shake on the lock screen, unlock within one minute to continue. The lock screen notification contains no entry details. The date defaults to today and is editable. Income is available from Home and Add. The ongoing notification includes Pause. Open FinKart once after a reboot or force-stop to resume an enabled shortcut.
+
+You can enable **Fingerprint unlock** on the same settings screen. On supported Android devices it protects the saved session when reopening FinKart. A password or Google sign-in remains available through **Sign in another way**.
 
 The popup and the app’s Add screen share a SQLite outbox. Saved entries appear in server totals after sync. Profile shows pending or rejected entries. WorkManager retries temporary failures. Signing back into the original account resumes its queue.
 

@@ -1,15 +1,15 @@
 import { Pencil, Plus, Receipt, Trash2 } from 'lucide-react'
-import { categoryTotals, dailySeries, monthKey, monthLabel, monthTotals, pctChange, shiftMonth } from '../../data'
+import { categoryTotals, dailySeries, monthKey, monthLabel, pctChange, shiftMonth } from '../../data'
 import { useStore } from '../../store'
 import { WaveChart } from '../charts'
 import { Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
-import { Card, CardHeader, CatIcon, Delta, Empty, GlassPill, IconBtn, Money, TxRow } from '../ui'
+import { Card, CardHeader, CatIcon, Delta, Empty, GlassPill, IconBtn, Money, TransactionRows, TransactionSkeleton } from '../ui'
 
 export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
-  const { txs, setTxs, month, openQuickAdd } = useStore()
+  const { txs, setTxs, month, openQuickAdd, loading, totalsFor, freshId } = useStore()
   const income = kind === 'income'
-  const cur = monthTotals(txs, month)[kind]
-  const prev = monthTotals(txs, shiftMonth(month, -1))[kind]
+  const cur = totalsFor(month)[kind]
+  const prev = totalsFor(shiftMonth(month, -1))[kind]
   const change = pctChange(cur, prev)
   const rows = txs.filter((t) => t.type === kind && monthKey(t.date) === month)
   const cats = categoryTotals(txs, month, kind)
@@ -44,24 +44,14 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
           <Card className="xl:col-span-8">
             <CardHeader title={income ? 'Income entries' : 'Expense entries'} sub="Hover a row to edit or delete" />
-            {rows.length ? (
-              <div className="-mx-2 space-y-0.5">
-                {rows.map((t) => (
-                  <TxRow
-                    key={t.id}
-                    tx={t}
-                    showType={false}
-                    actions={
-                      <>
-                        <IconBtn icon={Pencil} label="Edit" onClick={() => openQuickAdd(kind, t)} />
-                        <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => setTxs((a) => a.filter((x) => x.id !== t.id))} />
-                      </>
-                    }
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty icon={Receipt} title={`No ${income ? 'income' : 'expenses'} yet`} text={`Use “${income ? 'Add income' : 'Add expense'}” to record your first entry for this month.`} />
+            {loading ? <TransactionSkeleton /> : (
+              <>
+                <TransactionRows rows={rows} freshId={freshId} showType={false} actions={t => <>
+                  {t.recordId && <IconBtn icon={Pencil} label="Edit" onClick={() => openQuickAdd(kind, t)} />}
+                  {t.recordId && <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => setTxs(a => a.filter(x => x.id !== t.id))} />}
+                </>} />
+                {!rows.length && <Empty icon={Receipt} title={`No ${income ? 'income' : 'expenses'} yet`} text={`Use “${income ? 'Add income' : 'Add expense'}” to record your first entry for this month.`} />}
+              </>
             )}
           </Card>
           <div className="grid min-w-0 content-start gap-3 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1">

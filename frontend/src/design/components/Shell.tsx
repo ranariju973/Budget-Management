@@ -1,9 +1,10 @@
 import { nativeAvailable, nativeRequest } from '../../services/nativeBridge'
 import useFinanceStore from '../useFinanceStore'
+import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext'
 import OutboxStatus from '../../components/finance/OutboxStatus'
 import Loader from '../../components/common/Loader'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import {
   ArrowDownLeft,
@@ -27,16 +28,18 @@ import {
 } from 'lucide-react'
 import { monthKey, recentMonths, type Tx, type TxType } from '../data'
 import { StoreCtx, useStore, type Section, type Store, type User } from '../store'
-import QuickAdd from './QuickAdd'
-import { Avatar, Logo, Modal, PrimaryBtn, cx } from './ui'
+import { Avatar, Card, Logo, Modal, PrimaryBtn, TransactionSkeleton, cx } from './ui'
 import Dashboard from './sections/Dashboard'
 import Search from './sections/Search'
 import Ledger from './sections/Ledger'
 import History from './sections/History'
 import Debts from './sections/Debts'
 import Goals from './sections/Goals'
-import Analytics from './sections/Analytics'
 import Split from './sections/Split'
+
+const Analytics = lazy(() => import('./sections/Analytics'))
+const loadQuickAdd = () => import('./QuickAdd')
+const QuickAdd = lazy(loadQuickAdd)
 
 const NAV: { id: Section; label: string; icon: LucideIcon; mobile?: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: CreditCard, mobile: 'Home' },
@@ -67,12 +70,16 @@ export default function Shell({
   joinCode?: string
 }) {
   const [month, setMonth] = useState(monthKey(new Date()))
-  const live = useFinanceStore(user, month)
-  const { txs, goals, groups, setTxs, setGoals, setGroups } = live
-  const { deleteAccount } = useAuth()
-  const months = [...new Set([...recentMonths(24), ...txs.map(t => monthKey(t.date)), month])].sort()
   const [section, setSection] = useState<Section>(initialSection)
+  const live = useFinanceStore(user, month, section)
+  const { deleteAccount } = useAuth()
+  const months = [...new Set([...recentMonths(24), ...live.availableMonths, month])].sort()
+  useEffect(() => {
+    // Quick Add is needed even if the connection drops after opening the app.
+    loadQuickAdd().catch(() => {})
+  }, [])
   const [quick, setQuick] = useState<{ type: TxType; tx?: Tx } | null>(null)
+  const [hasOpenedQuick, setHasOpenedQuick] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -85,25 +92,24 @@ export default function Shell({
   const store: Store = {
     ...live,
     user,
-    txs,
-    setTxs,
     month,
     setMonth,
     months,
-    goals,
-    setGoals,
-    groups,
-    setGroups,
     theme,
     toggleTheme,
     section,
     go,
-    openQuickAdd: (type = 'expense', tx) => setQuick({ type, tx }),
+    openQuickAdd: (type = 'expense', tx) => {
+      if (live.saving) { toast('Wait for the current entry to save.'); return }
+      setHasOpenedQuick(true)
+      setQuick({ type, tx })
+    },
     logout: onLogout,
     requestDelete: () => setConfirmDelete(true),
     openMenu: () => setMenu(true),
   }
 
+  const needsPlaceholder = live.loading && !['dashboard', 'history', 'income', 'expenses'].includes(section)
   const view = {
     dashboard: <Dashboard />,
     search: <Search />,
@@ -125,12 +131,15 @@ export default function Shell({
           <div key={section} className="animate-fade mx-auto max-w-[1440px]">
             <OutboxStatus />
             {live.error && <div role="alert" className="rounded-2xl bg-card p-4 text-debit">{live.error}<button onClick={live.refresh} className="ml-3 underline">Retry</button></div>}
+            {live.saving && <div className="pointer-events-none fixed right-4 top-[calc(1rem+var(--safe-top))] z-50 rounded-full border border-line bg-card px-4 py-2 shadow-md"><Loader variant="dots" label="Saving entry" /></div>}
             {live.busy && <div className="fixed inset-0 z-50 grid place-items-center bg-black/20"><Loader variant="dots" label="Saving" /></div>}
-            {view}
+            <Suspense fallback={<div className="grid min-h-64 place-items-center"><Loader variant="skeleton" label="Loading section" /></div>}>{needsPlaceholder ? <Card className="mx-3"><TransactionSkeleton /></Card> : view}</Suspense>
           </div>
         </main>
         <MobileNav section={section} go={go} />
-        <QuickAdd state={quick} onClose={() => setQuick(null)} />
+        <Suspense fallback={<div className="fixed inset-0 z-50 grid place-items-center bg-black/20"><Loader label="Opening Quick Add" /></div>}>
+          {hasOpenedQuick && <QuickAdd state={quick} onClose={() => setQuick(null)} />}
+        </Suspense>
 
         {menu && (
           <div className="animate-fade fixed inset-0 z-40 bg-ember-950/45 backdrop-blur-sm lg:hidden" onClick={() => setMenu(false)}>
@@ -191,7 +200,7 @@ function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
         </div>
       </div>
 
-      <button onClick={() => openQuickAdd()} className="mt-4 flex items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-card transition hover:opacity-85">
+      <button onClick={() => openQuickAdd()} className="mt-4 flex items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-card transition hover:opacity-85 active:scale-[.97]">
         <Plus className="size-4" strokeWidth={2.2} /> Quick add
       </button>
 

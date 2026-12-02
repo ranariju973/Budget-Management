@@ -22,9 +22,9 @@ const response = (config, data, offline = false) => ({
   request: {},
   offline,
 });
-const offline = (config) => {
+const offline = async (config) => {
   if (config.method === "get") {
-    const cached = getOfflineCache(config.url, config.params, config.owner);
+    const cached = await getOfflineCache(config.url, config.params, config.owner);
     if (cached !== undefined) return response(config, cached, true);
   } else if (canQueue(config)) {
     addToOfflineQueue(config);
@@ -69,10 +69,10 @@ api.interceptors.request.use((config) => {
   return config;
 });
 api.interceptors.response.use(
-  (result) => {
+  async (result) => {
     if (!result.offline && result.config.owner === currentOwner()) {
       if (result.config.method === "get")
-        setOfflineCache(
+        await setOfflineCache(
           result.config.url,
           result.data,
           result.config.params,
@@ -83,7 +83,7 @@ api.interceptors.response.use(
     return result;
   },
   (error) => {
-    if (!nativeAvailable() && !error.response && error.config) {
+    if (!nativeAvailable() && !error.response && error.config && !axios.isCancel(error)) {
       try {
         return Promise.resolve(offline(error.config));
       } catch (e) {
@@ -92,6 +92,7 @@ api.interceptors.response.use(
     }
     if (
       error.response?.status === 401 &&
+      error.config?.owner === currentOwner() &&
       !error.config?.url?.includes("/auth/login")
     ) {
       localStorage.removeItem("token");

@@ -21,6 +21,7 @@ export const CURRENCY = '₹'
 export type TxType = 'income' | 'expense' | 'borrowed' | 'lent'
 export type Tx = {
   id: string
+  recordId?: string
   type: TxType
   title: string
   category: string
@@ -32,6 +33,7 @@ export type Tx = {
   paidDate?: string
   repayment?: boolean
 }
+export type MetricTotals = { income: number; expense: number; borrowed: number; lent: number; remainingBalance: number }
 export type Goal = { category: string; limit: number }
 export type GroupExpense = { id: string; title: string; amount: number; paidBy: string; date: string }
 export type Settlement = { from: string; to: string; amount: number; date: string }

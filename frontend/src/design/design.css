@@ -164,3 +164,33 @@
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:0.01ms!important; transition-duration:0.01ms!important; scroll-behavior:auto!important; }
 }
+
+.finance-skeleton {
+  background: linear-gradient(100deg, var(--soft) 25%, var(--bar) 48%, var(--soft) 72%);
+  background-size: 220% 100%;
+  animation: finance-shimmer 1.35s linear infinite;
+}
+@keyframes finance-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.theme-transitioning :is(body, .bg-page, .bg-card, .bg-soft, .text-ink, .text-muted, .border-line) {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finance-skeleton { animation: none; }
+  .theme-transitioning :is(body, .bg-page, .bg-card, .bg-soft, .text-ink, .text-muted, .border-line) { transition: none; }
+}
+
+.finance-fresh-credit { --fresh-color: var(--credit); }
+.finance-fresh-debit { --fresh-color: var(--debit); }
+.finance-fresh { animation: finance-entry-glow 1.2s ease-out; }
+@keyframes finance-entry-glow {
+  0%, 25% { background-color: color-mix(in srgb, var(--fresh-color) 14%, transparent); }
+  100% { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finance-fresh { animation: none; }
+}

@@ -48,8 +48,9 @@ function Form({ initial, onClose }: { initial: { type: TxType; tx?: Tx }; onClos
       category: debt ? 'Debt' : cat,
       ...(debt ? { person: person.trim(), status: t?.status ?? 'pending', due: due || undefined } : {}),
     }
+    if (!t) onClose()
     const saved = await setTxs((all) => (t ? all.map((x) => (x.id === t.id ? next : x)) : [next, ...all]).sort((a, b) => +new Date(b.date) - +new Date(a.date)))
-    if (saved) onClose()
+    if (saved && t) onClose()
   }
 
   return (

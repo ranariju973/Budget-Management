@@ -12,7 +12,7 @@ const generateToken = (id) => {
 };
 
 // Strict email validation
-const isValidEmail = (email) => /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email);
+const isValidEmail = (email) => typeof email === 'string' && email.length <= 254 && /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email);
 
 // Password strength check
 const isStrongPassword = (password) => {
@@ -34,19 +34,19 @@ const signup = async (req, res) => {
     const { name, email, password } = req.body;
 
     // Validation
-    if (!name || !name.trim() || name.trim().length > 50) {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 50) {
       return res.status(400).json({ message: 'Name is required (max 50 characters)' });
     }
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ message: 'Valid email is required' });
     }
-    if (!password || !isStrongPassword(password)) {
+    if (typeof password !== 'string' || !isStrongPassword(password)) {
       return res.status(400).json({
         message: 'Password must be at least 8 characters with uppercase, lowercase, and a number',
       });
     }
-    if (password.length > 72) {
-      return res.status(400).json({ message: 'Password must be under 72 characters' });
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({ message: 'Password must be at most 72 bytes' });
     }
 
     // Check if user already exists
@@ -102,7 +102,7 @@ const login = async (req, res) => {
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ message: 'Valid email is required' });
     }
-    if (!password) {
+    if (typeof password !== 'string' || !password || Buffer.byteLength(password, 'utf8') > 1024) {
       return res.status(400).json({ message: 'Password is required' });
     }
 
@@ -118,7 +118,7 @@ const login = async (req, res) => {
     }
 
     // Check password
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = typeof user.password === 'string' && await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }

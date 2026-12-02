@@ -25,6 +25,11 @@ exports.history = async (req, res) => {
           return res.status(400).json({ message: "Invalid date filter" });
         query = query[op]("date", req.query[key]);
       }
+    if (req.query.recordType) {
+      if (!['income', 'expense', 'borrow', 'lend'].includes(req.query.recordType))
+        return res.status(400).json({ message: 'Invalid transaction type' });
+      query = query.eq('record_type', req.query.recordType);
+    }
     if (req.query.type && req.query.type !== "all") query = query.eq("type", req.query.type);
     if (req.query.q)
       query = query.ilike(

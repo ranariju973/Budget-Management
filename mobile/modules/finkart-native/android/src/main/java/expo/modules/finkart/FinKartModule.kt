@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.content.Context
@@ -69,6 +70,11 @@ class FinKartModule : Module() {
         ContextCompat.startForegroundService(context, Intent(context, ShakeService::class.java))
       } else context.stopService(Intent(context, ShakeService::class.java))
       context.getSharedPreferences("shake", 0).edit().putBoolean("enabled", enabled).commit()
+    }
+    Function("protectScreens") {
+      appContext.currentActivity?.let { activity ->
+        activity.runOnUiThread { activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+      }
     }
     Function("resume") {
       if (SessionStore.get(context) != null && !SessionStore.expired(context)) {

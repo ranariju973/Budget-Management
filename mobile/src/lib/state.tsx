@@ -4,10 +4,12 @@ import React, {
   useContext,
   useEffect,
   useState,
+  useRef,
   useCallback,
 } from "react";
-import { AppState, useColorScheme } from "react-native";
+import { AppState, Platform, useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { biometricPreference, verifyFingerprint } from "./biometrics";
 import Native, { Session, NativeStatus } from "./native";
 
 export const API_URL = (
@@ -67,6 +69,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<NativeStatus | null>(null),
     [revision, setRevision] = useState(0),
     [theme, setTheme] = useState<Theme>("system");
+  const [fingerprintEnabled, setFingerprintEnabled] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const prompting = useRef(false);
   const system = useColorScheme();
   const dark = theme === "dark" || (theme === "system" && system === "dark");
   const refresh = useCallback(async () => {
@@ -75,12 +80,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     Promise.all([Native.getSession(), AsyncStorage.getItem("theme")])
-      .then(([s, t]) => {
-        if (s) setSession(JSON.parse(s));
-        if (t) setTheme(t as Theme);
+      .then(async ([raw, savedTheme]) => {
+        if (raw) {
+          const restored: Session = JSON.parse(raw);
+          const enabled = Platform.OS === "android" &&
+            await AsyncStorage.getItem(biometricPreference(restored.userId)) === "yes";
+          setFingerprintEnabled(enabled);
+          setLocked(enabled);
+          setSession(restored);
+        }
+        if (savedTheme) setTheme(savedTheme as Theme);
       })
+      .catch(() => Native.logout())
       .finally(() => setReady(true));
   }, []);
+  useEffect(() => {
+    if (!fingerprintEnabled || !session) return;
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "background" && !prompting.current) setLocked(true);
+    });
+    return () => subscription.remove();
+  }, [fingerprintEnabled, session]);
+
+  const unlock = async () => {
+    if (prompting.current) return false;
+    prompting.current = true;
+    try {
+      const ok = await verifyFingerprint();
+      if (ok) setLocked(false);
+      return ok;
+    } finally {
+      prompting.current = false;
+    }
+  };
+
+  const changeFingerprintLock = async (enabled: boolean) => {
+    if (!session || Platform.OS !== "android" || prompting.current) return;
+    prompting.current = true;
+    try {
+      if (!await verifyFingerprint(enabled ? "Enable fingerprint unlock" : "Disable fingerprint unlock")) return;
+      const key = biometricPreference(session.userId);
+      if (enabled) await AsyncStorage.setItem(key, "yes");
+      else await AsyncStorage.removeItem(key);
+      setFingerprintEnabled(enabled);
+      setLocked(false);
+    } finally {
+      prompting.current = false;
+    }
+  };
   useEffect(() => {
     if (!ready) return;
     const resume = () => {
@@ -113,6 +160,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       apiUrl: API_URL,
     };
     await Native.setSession(JSON.stringify(next));
+    setFingerprintEnabled(Platform.OS === "android" &&
+      await AsyncStorage.getItem(biometricPreference(next.userId)) === "yes");
+    setLocked(false);
     setSession(next);
     await refresh();
   };
@@ -120,10 +170,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await Native.logout();
     setSession(null);
     setStatus(null);
+    setLocked(false);
+    setFingerprintEnabled(false);
   };
   const api = useCallback(
     async (path: string, method = "GET", body?: unknown) => {
       if (!session) throw new Error("Sign in first");
+      if (locked) throw new Error("Unlock FinKart first");
       try {
         const result = await request(path, session.token, method, body);
         if (method !== "GET") await refresh();
@@ -136,7 +189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw e;
       }
     },
-    [session, refresh],
+    [session, refresh, locked],
   );
   const changeTheme = (value: Theme) => {
     setTheme(value);
@@ -156,6 +209,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         theme,
         changeTheme,
         dark,
+        locked,
+        unlock,
+        fingerprintEnabled,
+        changeFingerprintLock,
       }}
     >
       {children}

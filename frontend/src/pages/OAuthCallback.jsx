@@ -11,14 +11,14 @@ const OAuthCallback = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
+    const token = new URLSearchParams(location.hash.slice(1)).get('token') || params.get('token');
 
     const handleOAuth = () => {
       if (token) {
         localStorage.setItem('token', token);
         setToken(token);
         toast.success('Successfully logged in with Google!');
-        navigate(sessionStorage.getItem('pendingInvite') ? '/join/' + encodeURIComponent(sessionStorage.getItem('pendingInvite')) : '/');
+        navigate(sessionStorage.getItem('pendingInvite') ? '/join/' + encodeURIComponent(sessionStorage.getItem('pendingInvite')) : '/', { replace: true });
       } else {
         toast.error('Google login failed. No token received.');
         navigate('/login');

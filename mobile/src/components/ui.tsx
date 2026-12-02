@@ -114,7 +114,7 @@ export function Button({
       style={({ pressed }) => ({
         padding: 14,
         borderRadius: 24,
-        backgroundColor: secondary ? c.card : "#1754a6",
+        backgroundColor: secondary ? c.card : "#a10e03",
         borderColor: c.border,
         borderWidth: secondary ? 1 : 0,
         opacity: disabled || pressed ? 0.55 : 1,

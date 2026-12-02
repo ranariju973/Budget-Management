@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Alert } from "react-native";
+import React, { useRef, useState } from "react";
+import { Alert, Platform } from "react-native";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
@@ -14,21 +14,27 @@ import {
   ErrorMessage,
 } from "../../components/ui";
 import { useApp, money } from "../../lib/state";
+import Loader from "../../components/Loader";
 import Native, { QueueEntry } from "../../lib/native";
 export default function Profile() {
-  const { session, status, refresh, api, logout, theme, changeTheme } =
+  const { session, status, refresh, api, logout, theme, changeTheme, fingerprintEnabled, changeFingerprintLock } =
     useApp();
   const [error, setError] = useState(""),
     [hour, setHour] = useState("21"),
     [minute, setMinute] = useState("00");
+  const running = useRef(false);
+  const [busy, setBusy] = useState(false);
   const action = async (fn: () => any) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
     try {
       setError("");
       await fn();
       await refresh();
     } catch (e: any) {
       setError(e.message);
-    }
+    } finally { running.current = false; setBusy(false); }
   };
   const enableShake = () =>
     action(async () => {
@@ -92,11 +98,12 @@ export default function Profile() {
     });
   return (
     <Screen
-      title="Your space"
+      title="Shake & Sync"
       subtitle={`${session?.name} · ${session?.email}`}
     >
       <Button secondary title="Back to FinKart" onPress={() => router.replace("/")} />
       <ErrorMessage message={error} />
+      {busy && <Loader variant="dots" label="Updating settings" />}
       <Card>
         <Label large>Appearance</Label>
         <Choices
@@ -108,9 +115,9 @@ export default function Profile() {
       <Card>
         <Label large>Shake Quick Add</Label>
         <Label muted>
-          With the screen unlocked, shake twice to add above your current app.
-          The ongoing notification has a Pause action. After restarting the
-          phone, open FinKart once to resume.
+          Shake twice while the screen is on. On the home screen, Quick Add
+          opens above your apps. On the lock screen, unlock within one minute
+          to open the form. Pause from the ongoing notification.
         </Label>
         <Label>
           {!status?.hasSensor
@@ -136,7 +143,7 @@ export default function Profile() {
         />
       </Card>
       <Card>
-        <Label large>Outbox</Label>
+        <Label large>Sync & outbox</Label>
         <Label muted>{status?.online ? "Online" : "Offline · entries stay saved on this phone"}</Label>
         {status?.expired && (
           <>
@@ -200,6 +207,11 @@ export default function Profile() {
           onPress={() => action(() => Native.retry())}
         />
       </Card>
+      {Platform.OS === "android" && <Card>
+        <Label large>Fingerprint unlock</Label>
+        <Label muted>Protect your saved sign-in when reopening FinKart. Your account stays signed in and pending entries can still sync.</Label>
+        <Button disabled={busy} title={fingerprintEnabled ? "Disable fingerprint unlock" : "Enable fingerprint unlock"} onPress={() => action(() => changeFingerprintLock(!fingerprintEnabled))} />
+      </Card>}
       <Card>
         <Label large>Daily reminder</Label>
         <Field

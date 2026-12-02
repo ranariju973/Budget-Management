@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const passport = require('passport');
 const jwt = require('jsonwebtoken');
+const { authLimiter } = require('../middleware/rateLimiter');
 const { protect } = require('../middleware/auth');
 const {
   signup,
@@ -10,14 +11,14 @@ const {
   deleteAccount,
 } = require('../controllers/authController');
 
-router.post('/signup', signup);
-router.post('/login', login);
+router.post('/signup', authLimiter, signup);
+router.post('/login', authLimiter, login);
 router.get('/me', protect, getMe);
 router.delete('/account', protect, deleteAccount);
 
 const mobileOAuth = require('../services/mobileOAuth');
-router.get('/google/mobile', mobileOAuth.begin);
-router.post('/mobile/exchange', mobileOAuth.exchange);
+router.get('/google/mobile', authLimiter, mobileOAuth.begin);
+router.post('/mobile/exchange', authLimiter, mobileOAuth.exchange);
 
 // Google OAuth routes
 router.get(
@@ -26,7 +27,7 @@ router.get(
     passport.authenticate('google', { 
       scope: ['profile', 'email'], 
       session: false,
-      state: req.query.source || 'web' // Record the source to branch redirect later
+      state: req.query.source === 'app' ? 'app' : 'web' // Record the source to branch redirect later
     })(req, res, next);
   }
 );
@@ -57,7 +58,7 @@ router.get(
     }
 
     // Redirect to frontend with token
-    res.redirect(`${frontendUrl}/oauth-callback?token=${token}`);
+    res.redirect(`${frontendUrl.replace(/\/$/, '')}/oauth-callback#token=${token}`);
   }
 );
 

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { readSnapshot, writeSnapshot, clearLedgerSnapshots } from "./ledgerCache";
 const prefix = "finkart:v2:";
 export const currentOwner = () => {
   try {
@@ -75,20 +76,35 @@ export const addToOfflineQueue = (config) => {
 const cacheId = (url, params) =>
   JSON.stringify(["/transactions", "/dashboard", "/summary"].includes(url)
     ? ["manual-finance", url, params || {}] : [url, params || {}]);
-export const getOfflineCache = (url, params, owner = currentOwner()) =>
-  owner ? read(cacheKey(owner), {})[cacheId(url, params)] : undefined;
-export const setOfflineCache = (url, data, params, owner = currentOwner()) => {
+export async function getOfflineCache(url, params, owner = currentOwner()) {
   if (!owner) return;
-  const key = cacheKey(owner),
-    cache = read(key, {});
-  cache[cacheId(url, params)] = data;
+  const key = cacheId(url, params);
   try {
-    localStorage.setItem(key, JSON.stringify(cache));
+    const cached = await readSnapshot(owner, key);
+    if (cached !== undefined) return cached;
   } catch {
-    /* Full cache must not prevent server reads. */
+    // Fall back to the previous cache when IndexedDB is unavailable.
   }
-};
-export const updateOfflineCacheOptimistically = () => {};
+  return read(cacheKey(owner), {})[key];
+}
+
+export async function setOfflineCache(url, data, params, owner = currentOwner()) {
+  if (!owner) return;
+  const key = cacheId(url, params);
+  try {
+    await writeSnapshot(owner, key, data);
+  } catch {
+    const fallbackKey = cacheKey(owner);
+    try { localStorage.setItem(fallbackKey, JSON.stringify({ ...read(fallbackKey, {}), [key]: data })); }
+    catch { /* A full offline cache must not prevent server reads. */ }
+  }
+}
+
+export async function clearOfflineCache(owner) {
+  if (!owner) return;
+  localStorage.removeItem(cacheKey(owner));
+  await clearLedgerSnapshots(owner).catch(() => {});
+}
 export const getOutboxStatus = () => ({
   entries: currentOwner() ? read(queueKey(currentOwner()), []) : [],
   legacyCount: read("offline_request_queue", []).length,

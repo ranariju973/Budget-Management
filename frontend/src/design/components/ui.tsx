@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { ArrowDownRight, ArrowUpRight, X, type LucideIcon } from 'lucide-react'
 import { CURRENCY, categoryMeta, fmt, fmtWhen, isCredit, type Tx } from '../data'
 
@@ -16,16 +17,38 @@ export function Logo({ className = '' }: { className?: string }) {
 export function Money({
   value,
   sign = false,
+  countUp = false,
   className = '',
   dim = 'opacity-40',
 }: {
   value: number
+  countUp?: boolean
   sign?: boolean
   className?: string
   dim?: string
 }) {
-  const [int, dec] = fmt(Math.abs(value)).split('.')
-  const s = value < 0 ? '−' : sign ? '+' : ''
+  const reduceMotion = useReducedMotion()
+  const [amount, setAmount] = useState(countUp && !reduceMotion ? 0 : value)
+  const shown = useRef(amount)
+  useEffect(() => {
+    if (!countUp || reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      shown.current = value
+      return
+    }
+    const from = shown.current
+    if (from === value) return
+    const start = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const fraction = Math.min(1, (now - start) / 700)
+      shown.current = fraction === 1 ? value : from + (value - from) * (1 - (1 - fraction) ** 3)
+      setAmount(shown.current)
+      if (fraction < 1) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [countUp, reduceMotion, value])
+  const display = countUp && !reduceMotion ? amount : value
+  const [int, dec] = fmt(Math.abs(display)).split('.')
+  const s = display < 0 ? '−' : sign ? '+' : ''
   return (
     <span className={cx('tabular-nums whitespace-nowrap', className)}>
       {s}
@@ -127,6 +150,7 @@ export function TxRow({ tx, actions, showType = true }: { tx: Tx; actions?: Reac
         <p className="truncate text-[15px] font-medium tracking-[-0.01em]">{tx.title}</p>
         <p className="mt-0.5 truncate text-[13px] text-muted">
           {fmtWhen(tx.date)}
+          {!tx.recordId && tx.status === 'pending' && !tx.repayment && <span> · Pending sync</span>}
           <span className="hidden sm:inline"> · {tx.category}</span>
         </p>
       </div>
@@ -181,14 +205,18 @@ export function PrimaryBtn({ children, onClick, type = 'button', className = '',
 }
 
 export function Chips<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  const id = useId()
+  const reduced = useReducedMotion()
   return (
     <div className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-soft p-1">
       {options.map((o) => (
         <button
           key={o.value}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx('shrink-0 rounded-full px-4 py-2 text-sm font-medium transition', value === o.value ? 'bg-ink text-card' : 'text-muted hover:text-ink')}
+          className={cx('relative isolate shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors', value === o.value ? 'text-card' : 'text-muted hover:text-ink')}
         >
+          {value === o.value && <m.span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-ink" layoutId={id} transition={{ duration: reduced ? 0 : 0.22, ease: 'easeOut' }} />}
           {o.label}
         </button>
       ))}
@@ -203,10 +231,12 @@ export function Modal({ open, onClose, title, children, width = 'max-w-lg' }: { 
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [open, onClose])
-  if (!open) return null
+  const reduced = useReducedMotion()
   return (
-    <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center bg-ember-950/45 p-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx('animate-rise max-h-full w-full overflow-y-auto rounded-[30px] bg-card p-6 shadow-2xl md:p-7', width)} onMouseDown={(e) => e.stopPropagation()}>
+    <AnimatePresence>
+    {open && (
+    <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.18 }} className="fixed inset-0 z-50 flex items-end justify-center bg-ember-950/45 p-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
+      <m.div initial={{ y: reduced ? 0 : 16, scale: reduced ? 1 : 0.985 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 12 }} role="dialog" aria-modal="true" aria-label={title} className={cx('max-h-full w-full overflow-y-auto rounded-[30px] bg-card p-6 shadow-2xl md:p-7', width)} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-2xl font-semibold tracking-[-0.03em]">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full bg-soft text-muted transition hover:text-ink">
@@ -214,9 +244,47 @@ export function Modal({ open, onClose, title, children, width = 'max-w-lg' }: { 
           </button>
         </div>
         {children}
-      </div>
+      </m.div>
+    </m.div>
+    )}
+    </AnimatePresence>
+  )
+}
+
+export function TransactionRows({ rows, freshId, actions, showType = true }: { rows: Tx[]; freshId?: string; actions?: (tx: Tx) => ReactNode; showType?: boolean }) {
+  const reduced = useReducedMotion()
+  return (
+    <div className="-mx-2 space-y-0.5">
+      <AnimatePresence initial={true}>
+        {rows.map((tx, index) => (
+          <m.div key={tx.id}
+            className={cx(freshId === tx.id && 'finance-fresh rounded-[20px]', freshId === tx.id && (tx.repayment || isCredit(tx.type) ? 'finance-fresh-credit' : 'finance-fresh-debit'))}
+            initial={reduced ? false : { opacity: 0, y: 9 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -18, height: 0, overflow: 'hidden', transition: { duration: 0.18 } }}
+            transition={{ duration: reduced ? 0 : 0.22, delay: reduced ? 0 : Math.min(index, 10) * 0.03 }}
+          >
+            <TxRow tx={tx} actions={actions?.(tx)} showType={showType} />
+          </m.div>
+        ))}
+      </AnimatePresence>
     </div>
   )
+}
+
+export function TransactionSkeleton({ count = 4 }: { count?: number }) {
+  return <div role="status" aria-label="Loading transactions" className="-mx-2 space-y-0.5">
+    {Array.from({ length: count }, (_, i) => (
+      <div key={i} aria-hidden className="flex min-h-16 items-center gap-3 px-2 py-2.5">
+        <span className="finance-skeleton size-11 shrink-0 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <span className="finance-skeleton block h-3 w-2/5 rounded-full" />
+          <span className="finance-skeleton block h-2.5 w-1/4 rounded-full" />
+        </div>
+        <span className="finance-skeleton h-3 w-16 rounded-full" />
+      </div>
+    ))}
+  </div>
 }
 
 export function Empty({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {

@@ -34,7 +34,7 @@ export const ThemeProvider = ({ children }) => {
     root.classList.add('theme-transitioning');
     setDarkMode((prev) => !prev);
     // Remove after transition completes
-    setTimeout(() => root.classList.remove('theme-transitioning'), 200);
+    setTimeout(() => root.classList.remove('theme-transitioning'), 250);
   };
 
   return (

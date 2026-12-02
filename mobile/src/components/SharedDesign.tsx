@@ -14,7 +14,7 @@ import html from '../designHtml';
 
 const financialPaths: Record<string, EntryKind> = { '/income-entries': 'income', '/expenses': 'expense', '/borrows': 'borrow', '/lends': 'lend' };
 export default function SharedDesign({ initialPath }: { initialPath?: string } = {}) {
-  const { ready, session, signIn, logout, refresh, revision } = useApp();
+  const { ready, session, signIn, logout, refresh, revision, locked } = useApp();
   const web = useRef<WebView<object>>(null);
   const { top, bottom, left, right } = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -40,13 +40,14 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
       const { path, method, body, owner } = message;
       if (typeof id !== 'string' || typeof path !== 'string' ||
           !/^\/(auth|income-entries|expenses|borrows|lends|dashboard|summary|budget-goals|search|transactions|split-groups|native)(\/|\?|$)/.test(path) ||
-          /[\\.#]/.test(path.split('?')[0]) ||
+          /[\\.#%]/.test(path.split('?')[0]) ||
           !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
         throw new Error('Unsupported request');
       }
       const stored = await Native.getSession();
       const account: Session | null = stored ? JSON.parse(stored) : null;
       const publicRequest = method === 'POST' && ['/auth/login', '/auth/signup', '/native/google'].includes(path);
+      if (locked) throw Object.assign(new Error("Unlock FinKart first."), { status: 423 });
       if (!publicRequest && (!account || account.userId !== owner)) {
         throw Object.assign(new Error('Sign in with the account that created this request.'), { status: 409 });
       }
@@ -93,7 +94,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
       if (id) web.current?.injectJavaScript('window.finkartReply?.(' + JSON.stringify({ id, error: e.message, status: e.status || 0 }) + ');true;');
     }
   }
-  if (!ready) return null;
+  if (!ready || locked) return null;
   return <View style={{ flex: 1, paddingLeft: left, paddingRight: right, backgroundColor: '#5a0000' }}>
     {focused && <StatusBar style="light" />}
     <WebView<object> ref={web} source={source} onMessage={onMessage}

@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { UUID } = require('../utils/finance');
 const { supabaseAdmin } = require('../config/supabase');
 
 /**
@@ -7,15 +8,17 @@ const { supabaseAdmin } = require('../config/supabase');
  * and attaches user to request object.
  */
 const protect = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
+  const authorization = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(req.headers.authorization || '');
 
-  if (!authHeader || !authHeader.startsWith('Bearer')) {
+  if (!authorization) {
     return res.status(401).json({ message: 'Not authorized, no token' });
   }
 
   try {
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(authorization[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (typeof decoded.id !== 'string' || !UUID.test(decoded.id) || !Number.isFinite(decoded.exp)) {
+      return res.status(401).json({ message: 'Invalid session' });
+    }
 
     // Fetch user from Supabase
     const { data: user, error } = await supabaseAdmin
@@ -24,7 +27,10 @@ const protect = async (req, res, next) => {
       .eq('id', decoded.id)
       .single();
 
-    if (error || !user) {
+    if (error && error.code !== 'PGRST116') {
+      return res.status(503).json({ message: 'Account verification is temporarily unavailable' });
+    }
+    if (!user) {
       return res.status(401).json({ message: 'User not found' });
     }
 

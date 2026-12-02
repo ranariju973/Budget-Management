@@ -6,9 +6,9 @@ const { handleError } = require('../utils/errorHandler');
  * Borrow CRUD — generated via factory pattern for Supabase
  */
 const { getAll, getOne, create, update, remove } = createSupabaseCRUD('borrows', 'Borrow record', {
-  fields: ['personName', 'amount', 'date', 'reason'],
+  fields: ['personName', 'amount', 'date', 'reason', 'dueDate'],
   requiredFields: ['personName', 'amount', 'date'],
-  fieldMap: { personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' },
+  fieldMap: { dueDate: 'due_date', personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' },
 });
 
 /**
@@ -22,7 +22,7 @@ const markBorrowAsPaid = async (req, res) => {
     if (!UUID.test(req.params.id)) return res.status(400).json({ message: 'Invalid record ID' });
     const { data, error } = await supabaseAdmin.rpc('settle_financial_debt', { p_user: req.user.id, p_kind: 'borrow', p_id: req.params.id, p_date: indiaDate() });
     if (error) throw error;
-    res.json(mapToApi(data, { personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' }));
+    res.json(mapToApi(data, { dueDate: 'due_date', personName: 'person_name', isPaid: 'is_paid', paidDate: 'paid_date' }));
   } catch (error) { handleError(res, error, 'Debt settlement'); }
 };
 

@@ -40,3 +40,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Generated from the website for the shared Android UI
+src/designHtml.ts

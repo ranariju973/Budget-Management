@@ -1,3 +1,4 @@
+import { nativeAvailable, nativeRequest } from '../services/nativeBridge';
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 
@@ -82,6 +83,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    if (nativeAvailable()) nativeRequest("/native/logout", "POST").catch(() => {});
     localStorage.removeItem('token');
     localStorage.removeItem('user_cache');
     delete api.defaults.headers.common['Authorization'];

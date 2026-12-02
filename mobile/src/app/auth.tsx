@@ -1,3 +1,4 @@
+import Loader from "../components/Loader";
 import React, { useState, useEffect, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -87,7 +88,7 @@ export default function Auth() {
   };
   return (
     <Screen
-      title="Your money, in one place."
+      artwork title="Modern tools for modern budgets"
       subtitle="Track everyday spending. Keep borrowed and lent money clear."
     >
       <Card>
@@ -106,6 +107,7 @@ export default function Auth() {
           onChangeText={setPassword}
           secureTextEntry
         />
+        {busy && <Loader variant="dots" label="Signing in" />}
         <ErrorMessage message={error} />
         <Button
           title={busy ? "Please wait…" : signup ? "Create account" : "Sign in"}

@@ -1,0 +1,91 @@
+.fk-loader {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #ea580c;
+  vertical-align: middle;
+}
+.fk-loader i {
+  display: block;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 9px;
+  animation: fk-wave 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--step) * 85ms);
+}
+.fk-loader--dots i {
+  animation-name: fk-bounce;
+}
+.fk-loader--grid {
+  width: 30px;
+  flex-wrap: wrap;
+}
+.fk-loader--spokes {
+  width: 32px;
+  height: 32px;
+}
+.fk-loader--spokes i {
+  position: absolute;
+  left: 15px;
+  top: 2px;
+  width: 3px;
+  height: 7px;
+  transform-origin: 1.5px 14px;
+  transform: rotate(calc(var(--step) * 30deg));
+}
+.fk-loader--skeleton {
+  display: grid;
+  justify-content: stretch;
+  width: min(70%, 260px);
+  gap: 8px;
+  margin: auto;
+}
+.fk-loader--skeleton i {
+  width: 100%;
+  height: 10px;
+  background: linear-gradient(
+    105deg,
+    #ea580c33 25%,
+    #ea580c77 50%,
+    #ea580c33 75%
+  );
+  background-size: 220% 100%;
+  animation: fk-shimmer 1.5s linear infinite;
+}
+.fk-loader--skeleton i:last-child {
+  width: 66%;
+}
+@keyframes fk-wave {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes fk-bounce {
+  0%,
+  100% {
+    transform: translateY(2px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes fk-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -65% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fk-loader i {
+    animation: none;
+  }
+}

@@ -1,3 +1,4 @@
+import Hero from "./Hero";
 import React from "react";
 import {
   ScrollView,
@@ -13,18 +14,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "../lib/state";
 export const palette = {
   light: {
-    bg: "#f4f6f2",
+    bg: "#efedeb",
     card: "#ffffff",
-    text: "#162e26",
-    muted: "#66766d",
-    border: "#dce4dc",
+    text: "#181411",
+    muted: "#827872",
+    border: "#ded8d3",
   },
   dark: {
-    bg: "#101b17",
-    card: "#1b2b24",
-    text: "#eef6ef",
-    muted: "#a4b6a9",
-    border: "#34463b",
+    bg: "#191411",
+    card: "#241c18",
+    text: "#f7f0e9",
+    muted: "#a99b90",
+    border: "#44372d",
   },
 };
 export const useColors = () => palette[useApp().dark ? "dark" : "light"];
@@ -57,10 +58,12 @@ export function Screen({
   children,
   title,
   subtitle,
+  artwork = false,
 }: {
   children: React.ReactNode;
   title: string;
   subtitle?: string;
+  artwork?: boolean;
 }) {
   const c = useColors(),
     { refresh } = useApp();
@@ -76,9 +79,7 @@ export function Screen({
           <RefreshControl refreshing={false} onRefresh={refresh} />
         }
       >
-        <Label muted>F I N K A R T</Label>
-        <Label large>{title}</Label>
-        {subtitle && <Label muted>{subtitle}</Label>}
+        <Hero title={title} subtitle={subtitle} artwork={artwork} />
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -112,8 +113,8 @@ export function Button({
       disabled={disabled}
       style={({ pressed }) => ({
         padding: 14,
-        borderRadius: 16,
-        backgroundColor: secondary ? c.card : "#24654b",
+        borderRadius: 24,
+        backgroundColor: secondary ? c.card : "#1754a6",
         borderColor: c.border,
         borderWidth: secondary ? 1 : 0,
         opacity: disabled || pressed ? 0.55 : 1,
@@ -178,7 +179,7 @@ export function Choices({
 export const ErrorMessage = ({ message }: { message?: string }) =>
   message ? <Label color="#c45d57">{message}</Label> : null;
 export const s = StyleSheet.create({
-  screen: { padding: 22, paddingBottom: 40, gap: 16 },
+  screen: { padding: 15, paddingBottom: 40, gap: 16 },
   card: { borderRadius: 24, padding: 20, gap: 12, borderWidth: 1 },
   row: {
     flexDirection: "row",

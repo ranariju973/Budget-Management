@@ -42,6 +42,7 @@ async function dashboardData(userId, month, year) {
   ]);
   const [incomes, expenses, borrows, lends] = rows;
   const fieldMap = {
+    dueDate: "due_date",
     personName: "person_name",
     isPaid: "is_paid",
     paidDate: "paid_date",

@@ -1,0 +1,49 @@
+import { createContext, useContext } from 'react'
+import type { Goal, Group, Tx, TxType } from './data'
+
+export type Section =
+  | 'dashboard'
+  | 'search'
+  | 'income'
+  | 'history'
+  | 'expenses'
+  | 'borrowing'
+  | 'lending'
+  | 'goals'
+  | 'analytics'
+  | 'split'
+
+export type User = { name: string; email: string }
+
+export type Store = {
+  summary?: any
+  daily?: any
+  busy?: boolean
+  join: (code: string) => Promise<boolean>
+  user: User
+  txs: Tx[]
+  activityTxs: Tx[]
+  setTxs: (next: React.SetStateAction<Tx[]>) => Promise<boolean>
+  month: string
+  setMonth: (m: string) => void
+  months: string[]
+  goals: Goal[]
+  setGoals: (next: React.SetStateAction<Goal[]>) => Promise<boolean>
+  groups: Group[]
+  setGroups: (next: React.SetStateAction<Group[]>) => Promise<boolean>
+  theme: 'light' | 'dark'
+  toggleTheme: () => void
+  section: Section
+  go: (s: Section) => void
+  openQuickAdd: (type?: TxType, tx?: Tx) => void
+  logout: () => void
+  requestDelete: () => void
+  openMenu: () => void
+}
+
+export const StoreCtx = createContext<Store | null>(null)
+export function useStore() {
+  const s = useContext(StoreCtx)
+  if (!s) throw new Error('useStore outside provider')
+  return s
+}

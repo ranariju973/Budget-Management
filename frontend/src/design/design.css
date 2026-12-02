@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(./assets/inter-tight-400.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./assets/inter-tight-500.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(./assets/inter-tight-600.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(./assets/inter-tight-700.ttf) format('truetype');
+}
+
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-bar: var(--bar);
+  --color-credit: var(--credit);
+  --color-debit: var(--debit);
+  --color-ember-950: #3d0100;
+  --color-ember-800: #8f0b02;
+  --color-ember-600: #d1350b;
+  --color-ember-500: #ea580c;
+  --color-ember-300: #f7b27a;
+  --color-ember-100: #fde8d6;
+}
+
+:root {
+  --page: #efedeb;
+  --card: #ffffff;
+  --soft: #f5f3f1;
+  --ink: #0f0d0c;
+  --muted: #8b847f;
+  --line: #ebe6e2;
+  --bar: #e4ded9;
+  --credit: #15803d;
+  --debit: #dc2626;
+}
+
+.dark {
+  --page: #0c0807;
+  --card: #161110;
+  --soft: #201816;
+  --ink: #f7f0ea;
+  --muted: #8e807a;
+  --line: #2a201d;
+  --bar: #352925;
+  --credit: #4ade80;
+  --debit: #f87171;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
+  }
+  /* Full-screen ember pages (auth, OAuth, invite): match the gradient's starting color. */
+  body:has(> #root > .bg-ember.min-h-screen) {
+    background-color: #5a0000;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator {
+    opacity: 0.5;
+    cursor: pointer;
+  }
+  .dark input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+@layer components {
+  .bg-ember {
+    background:
+      radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, 0.18), transparent 60%),
+      linear-gradient(180deg, #5a0000 0%, #a10e03 26%, #dc420c 58%, #ee7a2f 80%, #f5bf8c 100%);
+  }
+  .dark .bg-ember {
+    background:
+      radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, 0.14), transparent 60%),
+      linear-gradient(180deg, #3a0000 0%, #7d0a02 30%, #b8330a 62%, #c95a1e 85%, #8a3a14 100%);
+  }
+  .glass {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .text-sheen {
+    background: linear-gradient(180deg, #fff 10%, #ffd9bd 60%, rgba(255, 217, 189, 0.55) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-rise {
+  animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.animate-fade {
+  animation: fade 0.25s ease both;
+}
+
+:root {
+  --color-surface:var(--card); --color-surface-alt:var(--page); --color-surface-hover:var(--soft);
+  --color-text:var(--ink); --color-text-muted:var(--muted); --color-text-secondary:var(--muted);
+  --color-border:var(--line); --color-accent:var(--ink); --color-danger:var(--debit);
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:0.01ms!important; transition-duration:0.01ms!important; scroll-behavior:auto!important; }
+}

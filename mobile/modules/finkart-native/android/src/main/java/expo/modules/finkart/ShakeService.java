@@ -50,13 +50,13 @@ public class ShakeService extends Service implements SensorEventListener {
   }
   @Override public void onAccuracyChanged(Sensor s,int accuracy){}
   private int dp(int value){return (int)(value*getResources().getDisplayMetrics().density);}
-  private TextView text(String value,int size){TextView view=new TextView(this);view.setText(value);view.setTextSize(size);view.setTextColor(Color.rgb(23,42,36));view.setPadding(0,dp(7),0,dp(7));return view;}
+  private TextView text(String value,int size){TextView view=new TextView(this);view.setText(value);view.setTextSize(size);view.setTextColor(Color.rgb(17,37,66));view.setPadding(0,dp(7),0,dp(7));return view;}
   private EditText field(String hint,int input){EditText view=new EditText(this);view.setHint(hint);view.setTextColor(Color.BLACK);view.setHintTextColor(Color.DKGRAY);view.setInputType(input);view.setSingleLine(true);return view;}
   private void showPopup(){
     if(popup!=null || !allowed() || !unlocked())return;
     JSONObject session=SessionStore.get(this); final String user=session.optString("userId");
     LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(22),dp(18),dp(22),dp(18));
-    GradientDrawable bg=new GradientDrawable();bg.setColor(Color.rgb(249,252,248));bg.setCornerRadius(dp(24));box.setBackground(bg);box.setElevation(dp(20));
+    GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(248,252,255),Color.rgb(218,235,255)});bg.setStroke(dp(1),Color.rgb(157,194,231));bg.setCornerRadius(dp(24));box.setBackground(bg);box.setElevation(dp(20));
     box.addView(text("FinKart · Quick add",22));box.addView(text("Saved on this phone, then synced to your account.",12));
     Spinner kind=new Spinner(this);String[] names={"Expense","Borrow","Lend"};kind.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));box.addView(kind);
     EditText title=field("Title or person",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);box.addView(title);

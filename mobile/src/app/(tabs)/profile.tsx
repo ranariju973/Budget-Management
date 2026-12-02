@@ -95,6 +95,7 @@ export default function Profile() {
       title="Your space"
       subtitle={`${session?.name} · ${session?.email}`}
     >
+      <Button secondary title="Back to FinKart" onPress={() => router.replace("/")} />
       <ErrorMessage message={error} />
       <Card>
         <Label large>Appearance</Label>

@@ -79,6 +79,14 @@ function validateEntry(kind, input, partial = false) {
       throw new Error("Reason must be text");
     data.reason = (input.reason || "").trim().slice(0, 1000);
   }
+  if (input.category !== undefined && name === 'title') {
+    if (typeof input.category !== 'string' || input.category.length > 200) throw new Error('Invalid category');
+    data.category = input.category.trim();
+  }
+  if (input.dueDate !== undefined && name === 'personName') {
+    if (input.dueDate !== null && !validDate(input.dueDate)) throw new Error('Invalid due date');
+    data.dueDate = input.dueDate;
+  }
   if (input.clientEntryId != null && !UUID.test(input.clientEntryId))
     throw new Error("Invalid clientEntryId");
   return data;

@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { AccessibilityInfo, AppState, Animated, Text, View } from "react-native";
 import { money, today } from "../lib/state";
@@ -7,6 +8,8 @@ export default function Balance({ balance, activity, month, onMidnight }: {
   month: string;
   onMidnight: () => void;
 }) {
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === "active");
   const [reduced, setReduced] = useState(true),
     [debit, setDebit] = useState(false);
   const [slide] = useState(() => new Animated.Value(0));
@@ -19,7 +22,7 @@ export default function Balance({ balance, activity, month, onMidnight }: {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || !focused || !active) return;
     const timer = setInterval(() => {
       Animated.timing(slide, {
         toValue: -24,
@@ -41,7 +44,7 @@ export default function Balance({ balance, activity, month, onMidnight }: {
       slide.stopAnimation();
       slide.setValue(0);
     };
-  }, [reduced, slide]);
+  }, [reduced, slide, focused, active]);
   const [day, setDay] = useState(today);
   useEffect(() => {
     const timer = setTimeout(
@@ -52,6 +55,7 @@ export default function Balance({ balance, activity, month, onMidnight }: {
       Date.parse(`${day}T00:00:00+05:30`) + 86400000 - Date.now() + 25,
     );
     const subscription = AppState.addEventListener("change", (state) => {
+      setActive(state === "active");
       if (state === "active") setDay(today());
     });
     return () => { subscription.remove(); clearTimeout(timer); };
@@ -68,16 +72,16 @@ export default function Balance({ balance, activity, month, onMidnight }: {
   return (
     <View
       style={{
-        padding: 25,
+        marginHorizontal: 10, marginTop: -25, borderWidth: 1, borderColor: "#70a5db", padding: 22,
         gap: 13,
         borderRadius: 28,
-        backgroundColor: "#174c38",
+        backgroundColor: "#164b8a",
       }}
     >
-      <Text style={{ color: "#c1dbce", fontSize: 15 }}>
+      <Text style={{ color: "#cee5ff", fontSize: 15 }}>
         Budget balance · {new Date(month + "-15T12:00:00Z").toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
       </Text>
-      <Text style={{ color: "#fff", fontSize: 35, fontWeight: "700" }}>
+      <Text style={{ color: "#fff", fontSize: 43, fontWeight: "700" }}>
         {balance == null ? "—" : money(balance)}
       </Text>
       <View style={{ overflow: "hidden", gap: 9 }}>
@@ -92,7 +96,7 @@ export default function Balance({ balance, activity, month, onMidnight }: {
           </Animated.View>
         )}
       </View>
-      <Text style={{ color: "#c1dbce", fontSize: 12, lineHeight: 18 }}>
+      <Text style={{ color: "#cee5ff", fontSize: 12, lineHeight: 18 }}>
         Daily activity resets at midnight India time.
       </Text>
     </View>

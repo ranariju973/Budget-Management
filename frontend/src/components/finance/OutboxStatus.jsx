@@ -1,10 +1,11 @@
+import { nativeAvailable, nativeRequest } from '../../services/nativeBridge';
 import { useEffect, useState } from "react";
 import {
   getOutboxStatus,
   processOfflineQueue,
   retryOutbox,
 } from "../../services/syncService";
-export default function OutboxStatus() {
+function WebOutboxStatus() {
   const [status, setStatus] = useState(getOutboxStatus),
     [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -51,3 +52,22 @@ export default function OutboxStatus() {
     </section>
   );
 }
+
+function NativeOutboxStatus() {
+  const [status, setStatus] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => nativeRequest('/native/status').then(data => { if(active) setStatus(data); }).catch(() => {});
+    refresh(); window.addEventListener('finance-synced', refresh);
+    return () => { active = false; window.removeEventListener('finance-synced', refresh); };
+  }, []);
+  const pending = status?.entries.filter(e => e.state !== 'synced') || [];
+  if (!status || (status.online && !pending.length && !status.expired)) return null;
+  return <section role="status" className="mb-3 rounded-2xl bg-card p-4 text-sm">
+    {status.online ? 'Online' : 'Offline'} · {pending.length} pending or rejected entries
+    {status.expired && <p>Sign in again to sync entries for this account.</p>}
+    {pending.map(e => <p key={e.id}>{e.payload.title || e.payload.personName} · {e.state}{e.error ? ': ' + e.error : ''}</p>)}
+    {!!pending.length && <button className="mt-2 underline" onClick={() => nativeRequest('/native/retry', 'POST').then(setStatus)}>Retry sync</button>}
+  </section>;
+}
+export default function OutboxStatus() { return nativeAvailable() ? <NativeOutboxStatus /> : <WebOutboxStatus />; }

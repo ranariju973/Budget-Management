@@ -1,20 +1,21 @@
+import Loader from "../../components/Loader";
 import React from "react";
-import { Tabs, Redirect } from "expo-router";
+import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../../lib/state";
 import { useColors } from "../../components/ui";
 export default function Layout() {
-  const { session, ready } = useApp(),
+  const { ready } = useApp(),
     c = useColors();
-  if (!ready) return null;
-  if (!session) return <Redirect href="/auth" />;
+  if (!ready) return <Loader variant="spokes" label="Opening FinKart" />;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#3e9b70",
+        tabBarActiveTintColor: "#4289e3",
         tabBarInactiveTintColor: c.muted,
-        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
+        tabBarStyle: { display: "none" },
       }}
     >
       {(

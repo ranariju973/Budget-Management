@@ -1,3 +1,4 @@
+import Loader from "../common/Loader";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
 import { getTransactions } from "../../services/financeService";
@@ -8,6 +9,7 @@ export default function TransactionHistory({
   month,
   year,
   refreshKey,
+  onViewAll,
 }) {
   const [filters, setFilters] = useState({
       type: "all",
@@ -27,7 +29,7 @@ export default function TransactionHistory({
         year,
         ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)),
         page,
-        limit: 15,
+        limit: onViewAll ? 6 : 15,
       });
       if (request !== latest.current) return;
       setResult(r.data);
@@ -37,7 +39,7 @@ export default function TransactionHistory({
     } finally {
       if (request === latest.current) setLoading(false);
     }
-  }, [month, year, filters, page]);
+  }, [month, year, filters, page, onViewAll]);
   useEffect(() => {
     setLoading(true);
     setResult(null);
@@ -64,11 +66,11 @@ export default function TransactionHistory({
     <section className="finance-history finance-panel">
       <div className="finance-row history-heading">
         <div>
-          <h2>Transaction history</h2>
+          <h2>{onViewAll ? "Recent transactions" : "Transaction history"}</h2>
         </div>
-        <ListFilter size={19} className="finance-muted" />
+        {onViewAll ? <button className="finance-secondary" onClick={onViewAll}>View all</button> : <ListFilter size={19} className="finance-muted" />}
       </div>
-      <div className="history-filters">
+      {!onViewAll && <div className="history-filters">
         <select
           aria-label="Transaction type"
           value={filters.type}
@@ -100,7 +102,7 @@ export default function TransactionHistory({
           value={filters.to}
           onChange={(e) => filter("to", e.target.value)}
         />
-      </div>
+      </div>}
       {error ? (
         <div className="finance-empty">
           <p>{error}</p>
@@ -109,7 +111,7 @@ export default function TransactionHistory({
           </button>
         </div>
       ) : loading && !result ? (
-        <div className="finance-empty">Loading your transactions…</div>
+        <div className="finance-empty"><Loader variant="skeleton" label="Loading transactions"/></div>
       ) : !result?.results?.length ? (
         <div className="finance-empty">
           <span className="empty-orbit">
@@ -148,7 +150,7 @@ export default function TransactionHistory({
           ))}
         </div>
       )}
-      {result?.pagination?.total > 0 && (
+      {!onViewAll && result?.pagination?.total > 0 && (
         <div className="history-pagination">
           <span>{result.pagination.total} {result.pagination.total === 1 ? "transaction" : "transactions"}</span>
           <div>

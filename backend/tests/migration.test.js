@@ -63,6 +63,13 @@ for (const preview of [false, true]) test(`manual finance on ${preview ? 'email 
     await db.query('DELETE FROM expenses WHERE id=$1', [record.id]);
     await create(user, 'expense', payload, key);
     assert.equal((await db.query("SELECT * FROM expenses WHERE id=$1", [record.id])).rows.length, 0);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202133356_finance_design_fields.sql'), 'utf8'));
+    const tagged = await create(user, 'expense', { title: 'Apples', category: 'Groceries', amount: 12.50, date: '2026-11-08' });
+    assert.equal(tagged.category, 'Groceries');
+    const dated = await create(user, 'lend', { personName: 'Sam', amount: 20, date: '2026-11-08', dueDate: '2026-12-01' });
+    assert.equal(dated.due_date, '2026-12-01');
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202133356_finance_design_fields.sql'), 'utf8'));
+    assert.equal((await create(user, 'expense', payload, key)).id, record.id);
     const code = randomUUID();
     await db.query('INSERT INTO mobile_oauth_requests(state_hash,challenge,code_hash,user_id,expires_at) VALUES($1,$2,$3,$4,now()+interval \'1 minute\')', ['state', 'challenge', code, user]);
     assert.equal((await db.query('SELECT consume_mobile_oauth_code($1,$2) AS uid', [code, 'challenge'])).rows[0].uid, user);

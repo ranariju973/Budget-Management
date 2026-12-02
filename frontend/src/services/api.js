@@ -1,3 +1,4 @@
+import { nativeAvailable, nativeRequest } from './nativeBridge';
 import axios from "axios";
 import {
   addToOfflineQueue,
@@ -43,6 +44,16 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   prepareFinancialRequest(config);
+  if (nativeAvailable()) {
+    config.adapter = async requestConfig => {
+      const query = new URLSearchParams(requestConfig.params || {}).toString();
+      const path = requestConfig.url + (query ? '?' + query : '');
+      const data = typeof requestConfig.data === 'string' ? JSON.parse(requestConfig.data) : requestConfig.data;
+      try { return response(requestConfig, await nativeRequest(path, (requestConfig.method || 'GET').toUpperCase(), data)); }
+      catch (error) { error.config = requestConfig; if (requestConfig.method === 'get' && !error.response?.status) return offline(requestConfig); throw error; }
+    };
+    return config;
+  }
   if (!navigator.onLine) config.adapter = async () => offline(config);
   return config;
 });
@@ -61,7 +72,7 @@ api.interceptors.response.use(
     return result;
   },
   (error) => {
-    if (!error.response && error.config) {
+    if (!nativeAvailable() && !error.response && error.config) {
       try {
         return Promise.resolve(offline(error.config));
       } catch (e) {
@@ -74,7 +85,7 @@ api.interceptors.response.use(
     ) {
       localStorage.removeItem("token");
       if (!["/login", "/signup"].includes(window.location.pathname))
-        window.location.href = "/login";
+        { if (nativeAvailable()) window.location.hash = "/login"; else window.location.href = "/login"; }
     }
     return Promise.reject(error);
   },

@@ -1,3 +1,4 @@
+import Loader from "../common/Loader";
 import { useState, useEffect, useCallback } from 'react';
 import { FiSearch, FiCalendar, FiFilter, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import SearchBar from './SearchBar';
@@ -248,13 +249,7 @@ const SearchResults = ({ onClose }) => {
 
       {/* Results */}
       {loading ? (
-        <div className="text-center py-10">
-          <div
-            className="w-5 h-5 border-2 rounded-full animate-spin mx-auto"
-            style={{ borderColor: 'var(--color-border)', borderTopColor: 'var(--color-accent)' }}
-          />
-          <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>Searching...</p>
-        </div>
+        <Loader variant="grid" label="Searching"/>
       ) : results.length > 0 ? (
         <div className="space-y-2">
           {/* Result count */}

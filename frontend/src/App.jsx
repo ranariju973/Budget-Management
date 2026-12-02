@@ -1,16 +1,17 @@
+import { nativeAvailable } from './services/nativeBridge';
 import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, toast } from 'react-hot-toast';
 import { processOfflineQueue } from './services/syncService';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
-import Signup from './pages/Signup';
+
 import Dashboard from './pages/Dashboard';
 import JoinGroup from './pages/JoinGroup';
 import OAuthCallback from './pages/OAuthCallback';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import LoadingSpinner from './components/common/LoadingSpinner';
-import AuthSwitch from './components/ui/demo';
+
 import { setupDailyReminders } from './services/notificationService';
 
 import { App as CapacitorApp } from '@capacitor/app';
@@ -22,7 +23,7 @@ function App() {
 
   useEffect(() => {
     const handleOnline = () => {
-      processOfflineQueue();
+      if (!nativeAvailable()) processOfflineQueue();
     };
     const handleOffline = () => {
       toast('You are offline. Data will be saved locally.', { icon: '📵', duration: 4000 });
@@ -33,7 +34,7 @@ function App() {
 
     // Initial check on load
     if (navigator.onLine) {
-      processOfflineQueue();
+      if (!nativeAvailable()) processOfflineQueue();
     }
 
     setupDailyReminders();
@@ -97,7 +98,7 @@ function App() {
         />
         <Route
           path="/signup"
-          element={isAuthenticated ? <Navigate to="/" replace /> : <Signup />}
+          element={isAuthenticated ? <Navigate to="/" replace /> : <Login key="signup" register />}
         />
         <Route
           path="/oauth-callback"
@@ -105,7 +106,7 @@ function App() {
         />
         <Route
           path="/auth-switch-demo"
-          element={isAuthenticated ? <Navigate to="/" replace /> : <AuthSwitch />}
+          element={isAuthenticated ? <Navigate to="/" replace /> : <Login />}
         />
 
         {/* Protected Routes */}

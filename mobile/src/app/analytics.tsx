@@ -38,7 +38,7 @@ export default function Analytics() {
             style={{
               height: 10,
               borderRadius: 5,
-              backgroundColor: "#24654b",
+              backgroundColor: "#367dcc",
               width: `${Math.max(1, (r.total / total) * 100)}%`,
             }}
           />

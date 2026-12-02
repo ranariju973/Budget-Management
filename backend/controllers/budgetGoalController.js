@@ -27,7 +27,7 @@ const getBudgetGoals = async (req, res) => {
         .order('category', { ascending: true }),
       supabaseAdmin
         .from('expenses')
-        .select('title, amount')
+        .select('title, category, amount')
         .eq('user_id', req.user.id)
         .gte('date', startDate)
         .lte('date', endDate),
@@ -39,7 +39,7 @@ const getBudgetGoals = async (req, res) => {
     // Aggregate expenses by title in JavaScript
     const spendingMap = {};
     expensesResult.data.forEach((expense) => {
-      spendingMap[expense.title] = (spendingMap[expense.title] || 0) + parseFloat(expense.amount);
+      spendingMap[(expense.category || expense.title)] = (spendingMap[(expense.category || expense.title)] || 0) + parseFloat(expense.amount);
     });
 
     const goalsWithSpending = goalsResult.data.map((goal) => {
@@ -195,7 +195,7 @@ const getChartData = async (req, res) => {
 
     const { data: expenses, error } = await supabaseAdmin
       .from('expenses')
-      .select('title, amount, date')
+      .select('title, category, amount, date')
       .eq('user_id', req.user.id)
       .gte('date', startDate)
       .lte('date', endDate);
@@ -208,11 +208,11 @@ const getChartData = async (req, res) => {
 
     expenses.forEach((expense) => {
       // Category aggregation
-      if (!categoryMap[expense.title]) {
-        categoryMap[expense.title] = { total: 0, count: 0 };
+      if (!categoryMap[(expense.category || expense.title)]) {
+        categoryMap[(expense.category || expense.title)] = { total: 0, count: 0 };
       }
-      categoryMap[expense.title].total += parseFloat(expense.amount);
-      categoryMap[expense.title].count += 1;
+      categoryMap[(expense.category || expense.title)].total += parseFloat(expense.amount);
+      categoryMap[(expense.category || expense.title)].count += 1;
 
       // Daily aggregation
       const day = new Date(expense.date).getDate();

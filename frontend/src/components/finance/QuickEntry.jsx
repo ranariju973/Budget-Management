@@ -1,3 +1,4 @@
+import Loader from "../common/Loader";
 import { useEffect, useState } from "react";
 import { X, ArrowDownLeft, ArrowUpRight, Plus, Wallet } from "lucide-react";
 import toast from "react-hot-toast";
@@ -168,7 +169,7 @@ export default function QuickEntry({
                 : "The entry date determines which month it appears in."}
           </p>
           <button className="finance-primary" disabled={busy}>
-            {busy ? "Saving…" : `Save ${labels[kind].toLowerCase()}`}
+            {busy ? <Loader label="Saving entry" /> : `Save ${labels[kind].toLowerCase()}`}
           </button>
         </form>
       </section>

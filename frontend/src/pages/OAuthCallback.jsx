@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { OAuthCallback as CallbackView } from '../design/components/Auth';
 
 const OAuthCallback = () => {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ const OAuthCallback = () => {
         localStorage.setItem('token', token);
         setToken(token);
         toast.success('Successfully logged in with Google!');
-        navigate('/');
+        navigate(sessionStorage.getItem('pendingInvite') ? '/join/' + encodeURIComponent(sessionStorage.getItem('pendingInvite')) : '/');
       } else {
         toast.error('Google login failed. No token received.');
         navigate('/login');
@@ -27,14 +28,7 @@ const OAuthCallback = () => {
     handleOAuth();
   }, [location, navigate, setToken]);
 
-  return (
-    <div className="flex h-screen w-screen items-center justify-center bg-surface">
-      <div className="flex flex-col items-center justify-center gap-4">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent border-t-transparent"></div>
-        <p className="text-text-secondary font-medium">Completing sign in...</p>
-      </div>
-    </div>
-  );
+  return <CallbackView />;
 };
 
 export default OAuthCallback;

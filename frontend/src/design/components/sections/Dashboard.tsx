@@ -1,0 +1,122 @@
+import { ArrowDownLeft, ArrowUpRight, Receipt } from 'lucide-react'
+import { categoryTotals, dailySeries, monthKey, monthLabel, monthTotals, pctChange, shiftMonth } from '../../data'
+import { useStore } from '../../store'
+import { BarsChart } from '../charts'
+import { GlassStack, Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
+import { Card, CardHeader, CatIcon, Delta, Empty, LinkBtn, Money, TxRow } from '../ui'
+
+export default function Dashboard() {
+  const { user, txs, activityTxs, month, goals, summary, daily, openQuickAdd, go } = useStore()
+  const t = monthTotals(txs, month)
+  const p = monthTotals(txs, shiftMonth(month, -1))
+  const balance = summary?.remainingBalance ?? 0
+  const prevBalance = p.income - p.expense - txs.filter(x => x.type === 'lent' && x.status !== 'repaid' && monthKey(x.date) === shiftMonth(month, -1)).reduce((sum, x) => sum + x.amount, 0)
+  const todayStr = new Date().toDateString()
+  const today = txs.filter((x) => new Date(x.date).toDateString() === todayStr)
+  const credits = daily?.credits ?? today.filter((x) => x.type === 'income' || x.type === 'borrowed').reduce((s, x) => s + x.amount, 0)
+  const debits = daily?.debits ?? today.filter((x) => x.type === 'expense' || x.type === 'lent').reduce((s, x) => s + x.amount, 0)
+  const recent = activityTxs.filter((x) => monthKey(x.date) === month).slice(0, 6)
+  const cats = categoryTotals(txs, month).slice(0, 5)
+  const first = user.name.split(' ')[0]
+
+  return (
+    <>
+      <Hero
+        eyebrow="Track your balance, recent activity, and financial goals"
+        title={<>Welcome back, {first}!</>}
+        right={
+          <GlassStack>
+            <div className="flex items-center justify-between text-sm text-white/80">
+              <span>Budget balance</span>
+              <span className="tabular-nums">{monthLabel(month, 'short')}</span>
+            </div>
+            <Money value={balance} className="mt-3 block text-center text-5xl font-medium tracking-[-0.05em] text-white md:text-[56px]" dim="text-white/50" />
+            <div className="mt-3 flex justify-center">
+              <span className="rounded-full bg-white/15 px-3 py-1">
+                <Delta value={pctChange(balance, prevBalance)} light suffix="vs last month" />
+              </span>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-white/12 px-4 py-3">
+                <p className="flex items-center gap-1 text-xs text-white/70">
+                  <ArrowDownLeft className="size-3.5" /> Credited today
+                </p>
+                <Money value={credits} className="mt-1 block text-lg font-medium" dim="text-white/55" />
+              </div>
+              <div className="rounded-2xl bg-white/12 px-4 py-3">
+                <p className="flex items-center gap-1 text-xs text-white/70">
+                  <ArrowUpRight className="size-3.5" /> Debited today
+                </p>
+                <Money value={debits} className="mt-1 block text-lg font-medium" dim="text-white/55" />
+              </div>
+            </div>
+          </GlassStack>
+        }
+      >
+        <div className="mt-8 flex flex-wrap gap-2">
+          <HeroBtn icon={ArrowDownLeft} onClick={() => openQuickAdd('income')}>
+            Add income
+          </HeroBtn>
+          <HeroBtn icon={ArrowUpRight} onClick={() => openQuickAdd('expense')}>
+            Add expense
+          </HeroBtn>
+        </div>
+      </Hero>
+
+      <Overlap>
+        <div className="grid gap-3 xl:grid-cols-12">
+          <Card className="xl:col-span-7">
+            <CardHeader title="Spending overview" sub={`Daily expenses · ${monthLabel(month)}`} action={<LinkBtn onClick={() => go('analytics')}>Analytics</LinkBtn>} />
+            <Money value={t.expense} className="block text-[44px] font-medium leading-none tracking-[-0.05em] md:text-[52px]" />
+            <div className="mt-10">
+              <BarsChart data={dailySeries(txs, month, 'expense')} height={200} />
+            </div>
+          </Card>
+          <div className="xl:col-span-5">
+            <SummaryCards grid="grid-cols-2 h-full" />
+          </div>
+        </div>
+
+        <div className="grid gap-3 xl:grid-cols-12">
+          <Card className="xl:col-span-7">
+            <CardHeader title="Recent transactions" action={<LinkBtn onClick={() => go('history')}>View all</LinkBtn>} />
+            {recent.length ? (
+              <div className="-mx-2 space-y-0.5">
+                {recent.map((x) => (
+                  <TxRow key={x.id} tx={x} />
+                ))}
+              </div>
+            ) : (
+              <Empty icon={Receipt} title="No activity yet" text="Transactions for this month will show up here." />
+            )}
+          </Card>
+          <Card className="xl:col-span-5">
+            <CardHeader title="Top categories" action={<LinkBtn onClick={() => go('goals')}>Goals</LinkBtn>} />
+            <div className="space-y-5">
+              {cats.map((c) => {
+                const goal = goals.find((g) => g.category === c.name)
+                const ratio = goal ? c.value / goal.limit : c.value / (cats[0]?.value || 1)
+                return (
+                  <div key={c.name} className="flex items-center gap-3">
+                    <CatIcon name={c.name} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[15px] font-medium">{c.name}</span>
+                        <Money value={c.value} className="text-[15px] font-medium" />
+                      </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-soft">
+                        <div className={ratio > 1 ? 'h-full rounded-full bg-debit' : 'h-full rounded-full bg-gradient-to-r from-ember-800 to-ember-500'} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+                      </div>
+                      <p className="mt-1 text-xs text-muted">{goal ? `${Math.round(ratio * 100)}% of ${monthLabel(month, 'short').split(' ')[0]} limit` : 'No limit set'}</p>
+                    </div>
+                  </div>
+                )
+              })}
+              {!cats.length && <Empty icon={Receipt} title="Nothing spent" text="No expenses recorded this month." />}
+            </div>
+          </Card>
+        </div>
+      </Overlap>
+    </>
+  )
+}

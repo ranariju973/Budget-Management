@@ -1,0 +1,251 @@
+import { nativeAvailable, nativeRequest } from '../../services/nativeBridge'
+import useFinanceStore from '../useFinanceStore'
+import { useAuth } from '../../context/AuthContext'
+import OutboxStatus from '../../components/finance/OutboxStatus'
+import Loader from '../../components/common/Loader'
+import { useCallback, useState } from 'react'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ChartPie,
+  CreditCard,
+  HandCoins,
+  Handshake,
+  History as HistoryIcon,
+  LogOut,
+  Moon,
+  Plus,
+  Search as SearchIcon,
+  Sun,
+  Target,
+  Trash2,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { monthKey, recentMonths, type Tx, type TxType } from '../data'
+import { StoreCtx, useStore, type Section, type Store, type User } from '../store'
+import QuickAdd from './QuickAdd'
+import { Avatar, Logo, Modal, PrimaryBtn, cx } from './ui'
+import Dashboard from './sections/Dashboard'
+import Search from './sections/Search'
+import Ledger from './sections/Ledger'
+import History from './sections/History'
+import Debts from './sections/Debts'
+import Goals from './sections/Goals'
+import Analytics from './sections/Analytics'
+import Split from './sections/Split'
+
+const NAV: { id: Section; label: string; icon: LucideIcon; mobile?: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: CreditCard, mobile: 'Home' },
+  { id: 'search', label: 'Search', icon: SearchIcon, mobile: 'Search' },
+  { id: 'income', label: 'Income', icon: ArrowDownLeft },
+  { id: 'history', label: 'History', icon: HistoryIcon },
+  { id: 'expenses', label: 'Expenses', icon: ArrowUpRight, mobile: 'Expenses' },
+  { id: 'borrowing', label: 'Borrowing', icon: HandCoins, mobile: 'Borrow' },
+  { id: 'lending', label: 'Lending', icon: Handshake, mobile: 'Lend' },
+  { id: 'goals', label: 'Goals', icon: Target },
+  { id: 'analytics', label: 'Analytics', icon: ChartPie },
+  { id: 'split', label: 'Split', icon: Users, mobile: 'Split' },
+]
+
+export default function Shell({
+  user,
+  theme,
+  toggleTheme,
+  onLogout,
+  initialSection = 'dashboard',
+  joinCode,
+}: {
+  user: User
+  theme: 'light' | 'dark'
+  toggleTheme: () => void
+  onLogout: () => void
+  initialSection?: Section
+  joinCode?: string
+}) {
+  const [month, setMonth] = useState(monthKey(new Date()))
+  const live = useFinanceStore(user, month)
+  const { txs, goals, groups, setTxs, setGoals, setGroups } = live
+  const { deleteAccount } = useAuth()
+  const months = [...new Set([...recentMonths(24), ...txs.map(t => monthKey(t.date)), month])].sort()
+  const [section, setSection] = useState<Section>(initialSection)
+  const [quick, setQuick] = useState<{ type: TxType; tx?: Tx } | null>(null)
+  const [menu, setMenu] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const go = useCallback((s: Section) => {
+    setSection(s)
+    setMenu(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const store: Store = {
+    ...live,
+    user,
+    txs,
+    setTxs,
+    month,
+    setMonth,
+    months,
+    goals,
+    setGoals,
+    groups,
+    setGroups,
+    theme,
+    toggleTheme,
+    section,
+    go,
+    openQuickAdd: (type = 'expense', tx) => setQuick({ type, tx }),
+    logout: onLogout,
+    requestDelete: () => setConfirmDelete(true),
+    openMenu: () => setMenu(true),
+  }
+
+  const view = {
+    dashboard: <Dashboard />,
+    search: <Search />,
+    income: <Ledger kind="income" />,
+    history: <History />,
+    expenses: <Ledger kind="expense" />,
+    borrowing: <Debts kind="borrowed" />,
+    lending: <Debts kind="lent" />,
+    goals: <Goals />,
+    analytics: <Analytics />,
+    split: <Split joinCode={joinCode} />,
+  }[section]
+
+  return (
+    <StoreCtx.Provider value={store}>
+      <div className="min-h-screen bg-page text-ink">
+        <Sidebar onNavigate={go} />
+        <main className="p-2.5 pb-32 sm:p-3 sm:pb-32 lg:py-3 lg:pb-6 lg:pl-[288px] lg:pr-3">
+          <div key={section} className="animate-fade mx-auto max-w-[1440px]">
+            <OutboxStatus />
+            {live.error && <div role="alert" className="rounded-2xl bg-card p-4 text-debit">{live.error}<button onClick={live.refresh} className="ml-3 underline">Retry</button></div>}
+            {live.busy && <div className="fixed inset-0 z-50 grid place-items-center bg-black/20"><Loader variant="dots" label="Saving" /></div>}
+            {view}
+          </div>
+        </main>
+        <MobileNav section={section} go={go} />
+        <QuickAdd state={quick} onClose={() => setQuick(null)} />
+
+        {menu && (
+          <div className="animate-fade fixed inset-0 z-40 bg-ember-950/45 backdrop-blur-sm lg:hidden" onClick={() => setMenu(false)}>
+            <div className="animate-rise absolute inset-x-2 top-2 rounded-[30px] bg-card p-5" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex justify-end">
+                <button onClick={() => setMenu(false)} aria-label="Close menu" className="grid size-10 place-items-center rounded-full bg-soft">
+                  <X className="size-4" />
+                </button>
+              </div>
+              <SidebarBody onNavigate={go} />
+            </div>
+          </div>
+        )}
+
+        <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete account?" width="max-w-md">
+          <p className="text-[15px] text-muted">
+            This permanently removes your profile, transactions and goals. Shared group records remain available to other members. This can't be undone.
+          </p>
+          <div className="mt-6 flex gap-2">
+            <button onClick={() => setConfirmDelete(false)} className="flex-1 rounded-full bg-soft py-3 font-medium">
+              Cancel
+            </button>
+            <PrimaryBtn onClick={deleteAccount} className="flex-1 !bg-debit !text-white">
+              Delete account
+            </PrimaryBtn>
+          </div>
+        </Modal>
+      </div>
+    </StoreCtx.Provider>
+  )
+}
+
+function Sidebar({ onNavigate }: { onNavigate: (s: Section) => void }) {
+  return (
+    <aside className="fixed inset-y-3 left-3 z-30 hidden w-[264px] flex-col overflow-y-auto rounded-[30px] border border-line/70 bg-card p-5 lg:flex">
+      <SidebarBody onNavigate={onNavigate} />
+    </aside>
+  )
+}
+
+function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
+  const { user, section, theme, toggleTheme, logout, requestDelete, openQuickAdd } = useStore()
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-2.5 px-1">
+        <span className="bg-ember grid size-10 place-items-center rounded-[14px] text-white">
+          <Logo className="size-5" />
+        </span>
+        <span className="text-xl font-semibold tracking-[-0.04em]">FinKart</span>
+      </div>
+
+      <div className="mt-6 flex items-center gap-3 rounded-[22px] bg-soft p-3">
+        <Avatar name={user.name} />
+        <div className="min-w-0">
+          <p className="truncate font-medium">{user.name}</p>
+          <p className="truncate text-xs text-muted">{user.email}</p>
+        </div>
+      </div>
+
+      <button onClick={() => openQuickAdd()} className="mt-4 flex items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-card transition hover:opacity-85">
+        <Plus className="size-4" strokeWidth={2.2} /> Quick add
+      </button>
+
+      <nav className="mt-5 grid grid-cols-2 gap-1 lg:grid-cols-1">
+        {NAV.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => onNavigate(id)}
+            className={cx(
+              'flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] transition',
+              section === id ? 'bg-ember-500/10 font-medium text-ember-600 dark:text-ember-300' : 'text-ink/65 hover:bg-soft hover:text-ink',
+            )}
+          >
+            <Icon className="size-[18px]" strokeWidth={1.7} />
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="mt-auto space-y-1 pt-6">
+        {nativeAvailable() && <button className="w-full rounded-full px-4 py-2.5 text-left text-[15px]" onClick={() => nativeRequest("/native/settings","POST")}>Shake, reminders & sync</button>}
+        <button onClick={toggleTheme} className="flex w-full items-center justify-between rounded-full px-4 py-2.5 text-[15px] text-ink/65 transition hover:bg-soft hover:text-ink">
+          <span className="flex items-center gap-3">
+            {theme === 'dark' ? <Sun className="size-[18px]" strokeWidth={1.7} /> : <Moon className="size-[18px]" strokeWidth={1.7} />}
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </span>
+          <span className={cx('relative h-5 w-9 rounded-full transition', theme === 'dark' ? 'bg-ember-500' : 'bg-bar')}>
+            <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow transition-all', theme === 'dark' ? 'left-[18px]' : 'left-0.5')} />
+          </span>
+        </button>
+        <button onClick={logout} className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-[15px] text-ink/65 transition hover:bg-soft hover:text-ink">
+          <LogOut className="size-[18px]" strokeWidth={1.7} /> Log out
+        </button>
+        <button onClick={requestDelete} className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-[15px] text-debit/80 transition hover:bg-debit/10 hover:text-debit">
+          <Trash2 className="size-[18px]" strokeWidth={1.7} /> Delete account
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function MobileNav({ section, go }: { section: Section; go: (s: Section) => void }) {
+  const items = NAV.filter((n) => n.mobile)
+  return (
+    <nav className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 lg:hidden">
+      <div className="flex items-center gap-0.5 rounded-full border border-line/70 bg-card/90 p-1.5 shadow-2xl shadow-black/15 backdrop-blur-xl">
+        {items.map(({ id, mobile, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => go(id)}
+            aria-label={mobile}
+            className={cx('grid size-12 place-items-center rounded-full transition sm:size-[52px]', section === id ? 'bg-ink text-card' : 'text-ink/60 hover:text-ink')}
+          >
+            <Icon className="size-5" strokeWidth={1.7} />
+          </button>
+        ))}
+      </div>
+    </nav>
+  )
+}

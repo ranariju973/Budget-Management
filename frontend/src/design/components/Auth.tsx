@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Eye, EyeOff, Loader2, Users } from 'lucide-react'
+import Loader from '../../components/common/Loader'
+import { ArrowRight, Eye, EyeOff, Users } from 'lucide-react'
 import hero from '../assets/hero-claw.png'
 
 import { Avatar, Field, Logo, cx, inputCls } from './ui'
@@ -20,10 +21,10 @@ export function GoogleMark({ className = 'size-5' }: { className?: string }) {
 
 function Promo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={cx('relative h-full overflow-hidden', compact ? 'rounded-t-[30px]' : 'bg-ember')}>
+    <div className={cx('relative h-full overflow-hidden', !compact && 'bg-ember')}>
       <img src={hero} alt="Robotic claw holding a black FinKart card" className={cx('absolute inset-0 h-full w-full object-cover', compact ? 'object-[50%_20%] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : 'object-top')} />
       {!compact && <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#e2490d]/10 to-[#ee7a2f]/95" />}
-      <div className="relative flex h-full flex-col justify-between p-6 text-white md:p-10">
+      <div className="relative flex h-full flex-col justify-between p-6 pt-[calc(1.5rem+var(--safe-top))] text-white md:p-10">
         <div className="flex items-center gap-2">
           <Logo className="size-7" />
           <span className="text-xl font-semibold tracking-[-0.04em]">FinKart</span>
@@ -65,16 +66,16 @@ export default function Auth({
   const signup = mode === 'signup'
   const ease = 'transition-transform duration-[800ms] ease-[cubic-bezier(.75,0,.2,1)]'
   return (
-    <div className="bg-ember min-h-screen p-2.5 md:p-4">
-      <div className="relative mx-auto min-h-[calc(100vh-20px)] max-w-[1400px] overflow-hidden bg-transparent md:min-h-[calc(100vh-32px)] md:rounded-[32px] md:bg-card md:shadow-2xl md:shadow-black/30">
+    <div className="bg-ember min-h-screen md:p-4">
+      <div className="relative mx-auto min-h-dvh max-w-[1400px] overflow-hidden bg-transparent md:min-h-[calc(100vh-32px)] md:rounded-[32px] md:bg-card md:shadow-2xl md:shadow-black/30">
         <div className={cx('absolute inset-y-0 left-0 hidden w-1/2 md:block', ease, signup ? 'translate-x-0' : 'translate-x-full')}>
           <Promo />
         </div>
         <div className={cx('flex min-h-[inherit] flex-col md:absolute md:inset-y-0 md:left-0 md:w-1/2', ease, signup ? 'md:translate-x-full' : 'md:translate-x-0')}>
-          <div className="h-64 md:hidden">
+          <div className="h-[calc(16rem+var(--safe-top))] md:hidden">
             <Promo compact />
           </div>
-          <div className="flex flex-1 items-center justify-center px-4 pb-10 pt-4 md:px-12 md:py-10">
+          <div className="flex flex-1 items-center justify-center px-4 pb-[calc(2.5rem+var(--safe-bottom))] pt-4 md:px-12 md:py-10">
             <AuthForm key={mode} signup={signup} onAuth={onAuth} onGoogle={onGoogle} onSwitch={() => setMode(signup ? 'login' : 'signup')} />
           </div>
         </div>
@@ -161,7 +162,7 @@ export function OAuthCallback() {
         </span>
         <h1 className="mt-6 text-2xl font-semibold tracking-[-0.03em]">Signing you in</h1>
         <p className="mt-2 text-sm text-white/75">Completing Google authentication…</p>
-        <Loader2 className="mx-auto mt-6 size-6 animate-spin text-white/80" />
+        <div className="mt-6"><Loader variant="grid" label="Completing Google authentication" /></div>
       </div>
     </div>
   )

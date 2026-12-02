@@ -51,6 +51,8 @@
 }
 
 :root {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
   --page: #efedeb;
   --card: #ffffff;
   --soft: #f5f3f1;

@@ -41,7 +41,7 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
 
       <Overlap>
         <SummaryCards />
-        <div className="grid gap-3 xl:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
           <Card className="xl:col-span-8">
             <CardHeader title={income ? 'Income entries' : 'Expense entries'} sub="Hover a row to edit or delete" />
             {rows.length ? (
@@ -64,7 +64,7 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
               <Empty icon={Receipt} title={`No ${income ? 'income' : 'expenses'} yet`} text={`Use “${income ? 'Add income' : 'Add expense'}” to record your first entry for this month.`} />
             )}
           </Card>
-          <div className="grid content-start gap-3 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+          <div className="grid min-w-0 content-start gap-3 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
             <Card className="sm:col-span-2 xl:col-span-1">
               <CardHeader title={income ? 'Sources' : 'Categories'} />
               <div className="grid grid-cols-2 gap-2">

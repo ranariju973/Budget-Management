@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
-import { saveEntry, todayIndia } from '../services/financeService';
+import { saveEntry } from '../services/financeService';
 import { monthKey, type Tx, type Goal, type Group } from './data';
 
 const kinds = { income: 'income', expense: 'expense', borrowed: 'borrow', lent: 'lend' } as const;

@@ -15,7 +15,7 @@ export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
   const total = all.reduce((s, t) => s + t.amount, 0)
   const repaid = total - outstanding
   const rows = all.filter((t) => filter === 'all' || (filter === 'repaid' ? t.status === 'repaid' : t.status !== 'repaid'))
-  const toggle = (t: Tx) => setTxs((a) => a.map((x) => (x.id === t.id ? { ...x, status: x.status === 'repaid' ? 'pending' : 'repaid' } : x)))
+  const toggle = (t: Tx) => setTxs((a) => a.map((x) => (x.id === t.id ? { ...x, status: 'repaid' } : x)))
 
   return (
     <>
@@ -97,6 +97,7 @@ export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
                         </p>
                       </div>
                       <button
+                        disabled={done}
                         onClick={() => toggle(t)}
                         className={cx(
                           'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition',

@@ -1,40 +1,56 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Alert, Share } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Share, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { API_URL, request, useApp } from '../lib/state';
-import Native, { EntryKind } from '../lib/native';
+import Native, { EntryKind, Session } from '../lib/native';
 import html from '../designHtml';
 
 const financialPaths: Record<string, EntryKind> = { '/income-entries': 'income', '/expenses': 'expense', '/borrows': 'borrow', '/lends': 'lend' };
-export default function SharedDesign() {
+export default function SharedDesign({ initialPath }: { initialPath?: string } = {}) {
   const { ready, session, signIn, logout, refresh, revision } = useApp();
   const web = useRef<WebView<object>>(null);
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  const focused = useIsFocused();
   const source = useMemo(() => {
     const user = session ? { id: session.userId, _id: session.userId, name: session.name, email: session.email } : null;
     const bootstrap = `
+      document.documentElement.style.setProperty('--safe-top', '${top}px');
+      document.documentElement.style.setProperty('--safe-bottom', '${bottom}px');
       const session = ${JSON.stringify(user).replaceAll('<', '\\u003c')};
       if(session) { localStorage.setItem('token', 'native.'+btoa(JSON.stringify({id:session.id,exp:4102444800}))+'.native'); localStorage.setItem('finkart:user:'+session.id, JSON.stringify(session)); }
       else localStorage.removeItem('token');
+      if (!location.hash && ${JSON.stringify(Boolean(initialPath))}) history.replaceState(null, '', '#' + ${JSON.stringify(initialPath || '').replaceAll('<', '\\u003c')});
     `;
-    return { html: html.replace('__FINKART_BOOTSTRAP__', bootstrap), baseUrl: 'https://finkart.local/' };
-  }, [session]);
+    return { html: html.replace('__FINKART_BOOTSTRAP__', () => bootstrap), baseUrl: 'https://finkart.local/' };
+  }, [initialPath, session, top, bottom]);
   useEffect(() => { web.current?.injectJavaScript("window.dispatchEvent(new Event('finance-synced'));true;"); }, [revision]);
   async function onMessage(event: WebViewMessageEvent) {
     let id: string | undefined;
+    let requestAccount: Session | null = null;
     try {
       const message = JSON.parse(event.nativeEvent.data);
       id = message.id;
       const { path, method, body, owner } = message;
+      if (typeof id !== 'string' || typeof path !== 'string' ||
+          !/^\/(auth|income-entries|expenses|borrows|lends|dashboard|summary|budget-goals|search|transactions|split-groups|native)(\/|\?|$)/.test(path) ||
+          /[\\.#]/.test(path.split('?')[0]) ||
+          !['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+        throw new Error('Unsupported request');
+      }
       const stored = await Native.getSession();
-      const account = stored ? JSON.parse(stored) : null;
-      const publicRequest = ['/auth/login', '/auth/signup', '/native/google'].includes(path);
-      if (!publicRequest && (!account || account.userId !== owner)) throw Object.assign(new Error('Sign in with the account that created this request.'), { status: 401 });
-      if (typeof id !== 'string' || typeof path !== 'string' || !/^\/(auth|income-entries|expenses|borrows|lends|dashboard|summary|budget-goals|search|transactions|split-groups|native)(\/|\?|$)/.test(path) || !['GET','POST','PUT','PATCH','DELETE'].includes(method)) throw new Error('Unsupported request');
+      const account: Session | null = stored ? JSON.parse(stored) : null;
+      const publicRequest = method === 'POST' && ['/auth/login', '/auth/signup', '/native/google'].includes(path);
+      if (!publicRequest && (!account || account.userId !== owner)) {
+        throw Object.assign(new Error('Sign in with the account that created this request.'), { status: 409 });
+      }
+      requestAccount = publicRequest ? null : account;
       let data;
       if (path === '/native/logout') { await logout(); data = {}; }
       else if (path === '/native/share') { await Share.share({ message: String(body?.message || '') }); data = {}; }
@@ -42,6 +58,11 @@ export default function SharedDesign() {
       else if (path === '/native/retry') { await Native.retry(); data = JSON.parse(await Native.status()); }
       else if (path === '/native/settings') { router.push('/profile'); data = {}; }
       else if (path === '/native/google') {
+        if (typeof body?.invite === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(body.invite)) {
+          await AsyncStorage.setItem('pendingInvite', body.invite);
+        } else {
+          await AsyncStorage.removeItem('pendingInvite');
+        }
         const verifier = Crypto.randomUUID().replaceAll('-','') + Crypto.randomUUID().replaceAll('-','');
         await SecureStore.setItemAsync('oauth_verifier', verifier);
         const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 });
@@ -49,12 +70,12 @@ export default function SharedDesign() {
         await WebBrowser.openBrowserAsync(API_URL + '/auth/google/mobile?challenge=' + challenge);
         data = {};
       } else if (['/auth/login','/auth/signup'].includes(path) && method === 'POST') {
-        const response = await request(path, undefined, method, body);
-        await signIn(response.token);
-        // Only a local UI identity is returned to the embedded screens.
-        data = { ...response, token: 'native.' + btoa(JSON.stringify({ id: response._id || response.id, exp: 4102444800 })) + '.native' };
+        const { token, _id, name, email } = await request(path, undefined, method, body);
+        await signIn(token);
+        data = { _id, name, email };
       } else {
-                if (method === 'POST' && financialPaths[path]) {
+        if (!account) throw new Error('Sign in first');
+        if (method === 'POST' && financialPaths[path]) {
           const key = await Native.enqueue(account.userId, financialPaths[path], JSON.stringify(body));
           await refresh();
           data = { ...body, _id: 'pending:' + key, pending: true };
@@ -65,12 +86,16 @@ export default function SharedDesign() {
       }
       web.current?.injectJavaScript('window.finkartReply?.(' + JSON.stringify({ id, data }) + ');true;');
     } catch (e: any) {
-      if (e.status === 401) await logout();
+      if (e.status === 401 && requestAccount) {
+        const current = await Native.getSession();
+        if (current && JSON.parse(current).token === requestAccount.token) await logout();
+      }
       if (id) web.current?.injectJavaScript('window.finkartReply?.(' + JSON.stringify({ id, error: e.message, status: e.status || 0 }) + ');true;');
     }
   }
   if (!ready) return null;
-  return <SafeAreaView style={{ flex: 1, backgroundColor: '#efedeb' }}>
+  return <View style={{ flex: 1, paddingLeft: left, paddingRight: right, backgroundColor: '#5a0000' }}>
+    {focused && <StatusBar style="light" />}
     <WebView<object> ref={web} source={source} onMessage={onMessage}
       originWhitelist={['https://finkart.local', 'about:blank']}
       onShouldStartLoadWithRequest={request => request.url === 'about:blank' || request.url.startsWith('https://finkart.local/')}
@@ -78,5 +103,5 @@ export default function SharedDesign() {
       mixedContentMode="never" setSupportMultipleWindows={false}
       onError={() => Alert.alert('Could not open FinKart', 'Close and reopen the app to reload the bundled design.')}
     />
-  </SafeAreaView>;
+  </View>;
 }

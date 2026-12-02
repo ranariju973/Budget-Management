@@ -37,7 +37,7 @@ export function Money({
 }
 
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={cx('rounded-[28px] border border-line/70 bg-card p-5 md:p-7', className)}>{children}</div>
+  return <div className={cx('min-w-0 rounded-[28px] border border-line/70 bg-card p-5 md:p-7', className)}>{children}</div>
 }
 
 export function CardHeader({ title, action, sub }: { title: ReactNode; action?: ReactNode; sub?: ReactNode }) {
@@ -135,16 +135,17 @@ export function TxRow({ tx, actions, showType = true }: { tx: Tx; actions?: Reac
           {tx.repayment ? <span className="rounded-full bg-credit/10 px-3 py-1 text-xs text-credit">Repayment</span> : <TypePill type={tx.type} />}
         </span>
       )}
-      <Money value={credit ? tx.amount : -tx.amount} sign className={cx('w-24 text-right text-[15px] font-medium md:w-28', credit ? 'text-credit' : 'text-debit')} dim="opacity-60" />
+      <Money value={credit ? tx.amount : -tx.amount} sign className={cx('shrink-0 text-right text-[15px] font-medium sm:w-24 md:w-28', credit ? 'text-credit' : 'text-debit')} dim="opacity-60" />
       {actions && <div className="flex items-center gap-1 md:opacity-0 md:transition md:group-hover:opacity-100">{actions}</div>}
     </div>
   )
 }
 
-export function IconBtn({ icon: Icon, label, onClick, tone = 'default' }: { icon: LucideIcon; label: string; onClick?: () => void; tone?: 'default' | 'danger' }) {
+export function IconBtn({ icon: Icon, label, onClick, type = 'button', tone = 'default' }: { icon: LucideIcon; label: string; onClick?: () => void; type?: 'button' | 'submit'; tone?: 'default' | 'danger' }) {
   return (
     <button
       onClick={onClick}
+      type={type}
       aria-label={label}
       title={label}
       className={cx('grid size-9 place-items-center rounded-full transition', tone === 'danger' ? 'text-muted hover:bg-debit/10 hover:text-debit' : 'text-muted hover:bg-card hover:text-ink')}
@@ -204,8 +205,8 @@ export function Modal({ open, onClose, title, children, width = 'max-w-lg' }: { 
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center bg-ember-950/45 p-3 backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx('animate-rise max-h-[92vh] w-full overflow-y-auto rounded-[30px] bg-card p-6 shadow-2xl md:p-7', width)} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="animate-fade fixed inset-0 z-50 flex items-end justify-center bg-ember-950/45 p-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx('animate-rise max-h-full w-full overflow-y-auto rounded-[30px] bg-card p-6 shadow-2xl md:p-7', width)} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-2xl font-semibold tracking-[-0.03em]">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full bg-soft text-muted transition hover:text-ink">

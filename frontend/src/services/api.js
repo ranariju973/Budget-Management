@@ -49,8 +49,19 @@ api.interceptors.request.use((config) => {
       const query = new URLSearchParams(requestConfig.params || {}).toString();
       const path = requestConfig.url + (query ? '?' + query : '');
       const data = typeof requestConfig.data === 'string' ? JSON.parse(requestConfig.data) : requestConfig.data;
-      try { return response(requestConfig, await nativeRequest(path, (requestConfig.method || 'GET').toUpperCase(), data)); }
-      catch (error) { error.config = requestConfig; if (requestConfig.method === 'get' && !error.response?.status) return offline(requestConfig); throw error; }
+      try {
+        const result = await nativeRequest(path, (requestConfig.method || 'GET').toUpperCase(), data);
+        if (path === '/auth/login' || path === '/auth/signup') {
+          // The real bearer token stays in Android's secure session.
+          const identity = btoa(JSON.stringify({ id: result._id, exp: 4102444800 }));
+          return response(requestConfig, { ...result, token: 'native.' + identity + '.native' });
+        }
+        return response(requestConfig, result);
+      } catch (error) {
+        error.config = requestConfig;
+        if (requestConfig.method === 'get' && !error.response?.status) return offline(requestConfig);
+        throw error;
+      }
     };
     return config;
   }

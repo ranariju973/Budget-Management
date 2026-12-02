@@ -68,7 +68,7 @@ export default function Goals() {
                       }}
                     >
                       <input autoFocus inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ''))} className="w-24 rounded-full border border-line bg-soft px-3 py-1 text-ink outline-none" />
-                      <IconBtn icon={Check} label="Save limit" onClick={undefined} />
+                      <IconBtn icon={Check} label="Save limit" type="submit" />
                     </form>
                   ) : (
                     <button onClick={() => (setEditing(g.category), setDraft(String(g.limit)))} className="inline-flex items-center gap-1 rounded-full px-1 font-medium text-ink hover:text-ember-600">

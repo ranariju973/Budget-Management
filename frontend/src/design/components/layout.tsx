@@ -40,7 +40,7 @@ export function Hero({
   const { user, openQuickAdd, openMenu } = useStore()
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <section className={cx('bg-ember relative overflow-hidden rounded-[32px] px-5 pb-24 pt-5 text-white md:px-9 md:pb-32 md:pt-7', className)}>
+    <section className={cx('bg-ember relative overflow-hidden px-5 pb-24 pt-[calc(1.25rem+var(--safe-top))] text-white md:px-9 md:pb-32 md:pt-[calc(1.75rem+var(--safe-top))] lg:rounded-[32px]', className)}>
       <div className="relative flex items-center justify-between gap-3">
         <button onClick={openMenu} className="flex items-center gap-2 lg:hidden" aria-label="Open menu">
           <Avatar name={user.name} size="size-10" className="ring-white/30" />
@@ -73,7 +73,7 @@ export function Hero({
 
 /** Container for cards overlapping the bottom of the hero gradient. */
 export function Overlap({ children }: { children: ReactNode }) {
-  return <div className="relative -mt-16 space-y-3 px-0 md:-mt-20 md:px-3">{children}</div>
+  return <div className="relative -mt-16 space-y-3 px-2.5 sm:px-3 md:-mt-20">{children}</div>
 }
 
 export function HeroBtn({ children, onClick, icon: Icon }: { children: ReactNode; onClick?: () => void; icon?: typeof Plus }) {

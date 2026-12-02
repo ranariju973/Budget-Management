@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react'
+import { todayIndia } from '../../../services/financeService'
+import Loader from '../../../components/common/Loader'
 import { ArrowDownLeft, ArrowUpRight, Receipt } from 'lucide-react'
 import { categoryTotals, dailySeries, monthKey, monthLabel, monthTotals, pctChange, shiftMonth } from '../../data'
 import { useStore } from '../../store'
@@ -6,15 +9,27 @@ import { GlassStack, Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
 import { Card, CardHeader, CatIcon, Delta, Empty, LinkBtn, Money, TxRow } from '../ui'
 
 export default function Dashboard() {
-  const { user, txs, activityTxs, month, goals, summary, daily, openQuickAdd, go } = useStore()
+  const { user, txs, activityTxs, month, goals, summary, daily, refresh, openQuickAdd, go } = useStore()
   const t = monthTotals(txs, month)
   const p = monthTotals(txs, shiftMonth(month, -1))
   const balance = summary?.remainingBalance ?? 0
   const prevBalance = p.income - p.expense - txs.filter(x => x.type === 'lent' && x.status !== 'repaid' && monthKey(x.date) === shiftMonth(month, -1)).reduce((sum, x) => sum + x.amount, 0)
-  const todayStr = new Date().toDateString()
-  const today = txs.filter((x) => new Date(x.date).toDateString() === todayStr)
-  const credits = daily?.credits ?? today.filter((x) => x.type === 'income' || x.type === 'borrowed').reduce((s, x) => s + x.amount, 0)
-  const debits = daily?.debits ?? today.filter((x) => x.type === 'expense' || x.type === 'lent').reduce((s, x) => s + x.amount, 0)
+  const [day, setDay] = useState(todayIndia)
+  useEffect(() => {
+    const rollover = () => setDay(todayIndia())
+    const midnight = Date.parse(day + 'T00:00:00+05:30') + 86400000
+    const timer = setTimeout(() => {
+      rollover()
+      if (document.visibilityState === 'visible') refresh()
+    }, Math.max(25, midnight - Date.now() + 25))
+    document.addEventListener('visibilitychange', rollover)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', rollover)
+    }
+  }, [day, refresh])
+  const credits = daily?.date === day ? daily.credits : 0
+  const debits = daily?.date === day ? daily.debits : 0
   const recent = activityTxs.filter((x) => monthKey(x.date) === month).slice(0, 6)
   const cats = categoryTotals(txs, month).slice(0, 5)
   const first = user.name.split(' ')[0]
@@ -30,7 +45,7 @@ export default function Dashboard() {
               <span>Budget balance</span>
               <span className="tabular-nums">{monthLabel(month, 'short')}</span>
             </div>
-            <Money value={balance} className="mt-3 block text-center text-5xl font-medium tracking-[-0.05em] text-white md:text-[56px]" dim="text-white/50" />
+            {summary ? <Money value={balance} className="mt-3 block text-center text-5xl font-medium tracking-[-0.05em] text-white md:text-[56px]" dim="text-white/50" /> : <div className="mt-3 grid min-h-14 place-items-center"><Loader variant="skeleton" label="Loading balance" /></div>}
             <div className="mt-3 flex justify-center">
               <span className="rounded-full bg-white/15 px-3 py-1">
                 <Delta value={pctChange(balance, prevBalance)} light suffix="vs last month" />
@@ -41,13 +56,13 @@ export default function Dashboard() {
                 <p className="flex items-center gap-1 text-xs text-white/70">
                   <ArrowDownLeft className="size-3.5" /> Credited today
                 </p>
-                <Money value={credits} className="mt-1 block text-lg font-medium" dim="text-white/55" />
+                <Money key={credits} value={credits} sign className="animate-rise mt-1 block text-lg font-medium text-green-100" dim="text-white/55" />
               </div>
               <div className="rounded-2xl bg-white/12 px-4 py-3">
                 <p className="flex items-center gap-1 text-xs text-white/70">
                   <ArrowUpRight className="size-3.5" /> Debited today
                 </p>
-                <Money value={debits} className="mt-1 block text-lg font-medium" dim="text-white/55" />
+                <Money key={debits} value={-debits} className="animate-rise mt-1 block text-lg font-medium text-red-100" dim="text-white/55" />
               </div>
             </div>
           </GlassStack>

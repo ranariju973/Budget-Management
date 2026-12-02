@@ -98,7 +98,7 @@ function App() {
         />
         <Route
           path="/signup"
-          element={isAuthenticated ? <Navigate to="/" replace /> : <Login key="signup" register />}
+          element={isAuthenticated ? <Navigate to="/" replace /> : <Login register />}
         />
         <Route
           path="/oauth-callback"

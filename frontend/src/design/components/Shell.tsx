@@ -119,7 +119,7 @@ export default function Shell({
     <StoreCtx.Provider value={store}>
       <div className="min-h-screen bg-page text-ink">
         <Sidebar onNavigate={go} />
-        <main className="p-2.5 pb-32 sm:p-3 sm:pb-32 lg:py-3 lg:pb-6 lg:pl-[288px] lg:pr-3">
+        <main className="pb-[calc(8rem+var(--safe-bottom))] lg:py-3 lg:pb-6 lg:pl-[288px] lg:pr-3">
           <div key={section} className="animate-fade mx-auto max-w-[1440px]">
             <OutboxStatus />
             {live.error && <div role="alert" className="rounded-2xl bg-card p-4 text-debit">{live.error}<button onClick={live.refresh} className="ml-3 underline">Retry</button></div>}
@@ -132,7 +132,7 @@ export default function Shell({
 
         {menu && (
           <div className="animate-fade fixed inset-0 z-40 bg-ember-950/45 backdrop-blur-sm lg:hidden" onClick={() => setMenu(false)}>
-            <div className="animate-rise absolute inset-x-2 top-2 rounded-[30px] bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="animate-rise absolute inset-x-2 top-[calc(0.5rem+var(--safe-top))] max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-1rem)] overflow-y-auto rounded-[30px] bg-card p-5" onClick={(e) => e.stopPropagation()}>
               <div className="mb-3 flex justify-end">
                 <button onClick={() => setMenu(false)} aria-label="Close menu" className="grid size-10 place-items-center rounded-full bg-soft">
                   <X className="size-4" />
@@ -233,7 +233,7 @@ function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
 function MobileNav({ section, go }: { section: Section; go: (s: Section) => void }) {
   const items = NAV.filter((n) => n.mobile)
   return (
-    <nav className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 lg:hidden">
+    <nav className="fixed inset-x-0 bottom-[calc(1rem+var(--safe-bottom))] z-30 flex justify-center px-3 lg:hidden">
       <div className="flex items-center gap-0.5 rounded-full border border-line/70 bg-card/90 p-1.5 shadow-2xl shadow-black/15 backdrop-blur-xl">
         {items.map(({ id, mobile, icon: Icon }) => (
           <button

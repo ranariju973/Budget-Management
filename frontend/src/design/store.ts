@@ -19,6 +19,7 @@ export type Store = {
   summary?: any
   daily?: any
   busy?: boolean
+  refresh: () => Promise<void>
   join: (code: string) => Promise<boolean>
   user: User
   txs: Tx[]

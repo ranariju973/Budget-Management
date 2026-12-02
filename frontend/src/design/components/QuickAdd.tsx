@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake } from 'lucide-react'
-import { CURRENCY, EXPENSE_CATEGORIES, INCOME_CATEGORIES, newId, toInputDate, type Tx, type TxType } from '../data'
+import { CURRENCY, EXPENSE_CATEGORIES, INCOME_CATEGORIES, newId, type Tx, type TxType } from '../data'
 import { useStore } from '../store'
+import { todayIndia } from '../../services/financeService'
 import { Field, Modal, PrimaryBtn, cx, inputCls } from './ui'
 
 const TYPES: { value: TxType; label: string; icon: typeof HandCoins }[] = [
@@ -27,20 +28,17 @@ function Form({ initial, onClose }: { initial: { type: TxType; tx?: Tx }; onClos
   const [title, setTitle] = useState(t?.title ?? '')
   const [category, setCategory] = useState(t?.category ?? '')
   const [person, setPerson] = useState(t?.person ?? '')
-  const [date, setDate] = useState(toInputDate(t?.date ?? new Date()))
+  const [date, setDate] = useState(t?.date.slice(0, 10) ?? todayIndia())
   const [due, setDue] = useState(t?.due ?? '')
   const debt = type === 'borrowed' || type === 'lent'
   const cats = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
-  const cat = cats.some((c) => c.name === category) ? category : cats[0].name
+  const cat = (type === t?.type || cats.some((c) => c.name === category)) && category ? category : cats[0].name
   const value = Number(amount)
   const valid = Number.isFinite(value) && /^\d+(\.\d{1,2})?$/.test(amount) && !!date && value > 0 && (debt ? person.trim() : title.trim())
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
-    const when = new Date(`${date}T00:00`)
-    const base = t ? new Date(t.date) : new Date()
-    when.setHours(base.getHours(), base.getMinutes())
     const next: Tx = {
       id: t?.id ?? newId(),
       type,
@@ -106,6 +104,7 @@ function Form({ initial, onClose }: { initial: { type: TxType; tx?: Tx }; onClos
           </Field>
           <Field label="Category">
             <select className={inputCls} value={cat} onChange={(e) => setCategory(e.target.value)}>
+              {!cats.some(c => c.name === cat) && <option>{cat}</option>}
               {cats.map((c) => (
                 <option key={c.name}>{c.name}</option>
               ))}

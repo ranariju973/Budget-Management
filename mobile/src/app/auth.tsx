@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Loader from "../components/Loader";
 import React, { useState, useEffect, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -40,7 +41,10 @@ export default function Auth() {
       });
       await SecureStore.deleteItemAsync("oauth_verifier");
       await signIn(data.token);
-      router.replace("/");
+      const invite = await AsyncStorage.getItem("pendingInvite");
+      await AsyncStorage.removeItem("pendingInvite");
+      if (invite) router.replace({ pathname: "/join/[token]", params: { token: invite } });
+      else router.replace("/");
     })()
       .catch((e) => setError(e.message))
       .finally(() => setBusy(false));

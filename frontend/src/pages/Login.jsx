@@ -1,4 +1,5 @@
 import { nativeAvailable, nativeRequest } from '../services/nativeBridge';
+import toast from 'react-hot-toast';
 import Auth from '../design/components/Auth';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -12,5 +13,5 @@ export default function Login({ register = false }) {
       const invite = sessionStorage.getItem('pendingInvite');
       navigate(invite ? '/join/' + encodeURIComponent(invite) : '/');
     }}
-    onGoogle={() => { if (nativeAvailable()) nativeRequest('/native/google', 'POST'); else window.location.href = getGoogleAuthUrl(); }} />;
+    onGoogle={() => { if (nativeAvailable()) nativeRequest('/native/google', 'POST', { invite: sessionStorage.getItem('pendingInvite') }).catch(error => toast.error(error.message)); else window.location.href = getGoogleAuthUrl(); }} />;
 }

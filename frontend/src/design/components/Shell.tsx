@@ -4,11 +4,13 @@ import { useAuth } from '../../context/AuthContext'
 import OutboxStatus from '../../components/finance/OutboxStatus'
 import Loader from '../../components/common/Loader'
 import { useCallback, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import {
   ArrowDownLeft,
   ArrowUpRight,
   ChartPie,
   CreditCard,
+  Download,
   HandCoins,
   Handshake,
   History as HistoryIcon,
@@ -171,6 +173,7 @@ function Sidebar({ onNavigate }: { onNavigate: (s: Section) => void }) {
 
 function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
   const { user, section, theme, toggleTheme, logout, requestDelete, openQuickAdd } = useStore()
+  const inNativeApp = nativeAvailable() || Capacitor.isNativePlatform()
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-1">
@@ -209,6 +212,15 @@ function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
       </nav>
 
       <div className="mt-auto space-y-1 pt-6">
+        {import.meta.env.MODE !== 'android' && !inNativeApp && (
+          <a
+            href="/FinKart-Preview.apk"
+            download="FinKart-Preview.apk"
+            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-[15px] text-ink/65 transition hover:bg-soft hover:text-ink"
+          >
+            <Download className="size-[18px]" strokeWidth={1.7} aria-hidden="true" /> Get app
+          </a>
+        )}
         {nativeAvailable() && <button className="w-full rounded-full px-4 py-2.5 text-left text-[15px]" onClick={() => nativeRequest("/native/settings","POST")}>Shake, reminders & sync</button>}
         <button onClick={toggleTheme} className="flex w-full items-center justify-between rounded-full px-4 py-2.5 text-[15px] text-ink/65 transition hover:bg-soft hover:text-ink">
           <span className="flex items-center gap-3">

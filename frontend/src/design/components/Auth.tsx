@@ -23,7 +23,7 @@ function Promo({ compact = false, side = 'right' }: { compact?: boolean; side?: 
   return (
     <div className="relative h-full overflow-hidden">
       <div className="absolute inset-0" style={compact ? undefined : {
-        maskImage: `linear-gradient(to ${side === 'left' ? 'left' : 'right'}, transparent 0%, rgba(0,0,0,.12) 10%, rgba(0,0,0,.55) 24%, black 42%, ${side === 'right' ? 'black 82%, rgba(0,0,0,.65) 92%, transparent 100%' : 'black 100%'})`,
+        maskImage: `linear-gradient(to ${side === 'left' ? 'left' : 'right'}, transparent 0%, rgba(0,0,0,.12) 10%, rgba(0,0,0,.55) 24%, black 42%, black 82%, rgba(0,0,0,.65) 92%, transparent 100%)`,
       }}>
       <img src={hero} alt="Robotic claw holding a black FinKart card" className={cx('absolute inset-0 h-full w-full object-cover', compact ? 'object-[50%_20%] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : 'object-top')} />
       {!compact && <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#e2490d]/10 to-[#ee7a2f]/95" />}

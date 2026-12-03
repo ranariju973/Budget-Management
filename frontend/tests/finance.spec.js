@@ -219,3 +219,27 @@ test('Quick Add keeps failed values and fits mobile without WebGL', async ({ pag
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('Quick Add opening bends the form without replacing its DOM', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await setup(page);
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const amount = dialog.getByLabel('Amount');
+  const original = await amount.elementHandle();
+  await expect(dialog.locator('canvas').first()).toBeVisible();
+  await page.waitForTimeout(300); // Inspect the travelling lens, after anticipation.
+  await page.screenshot({ path: 'test-results/quick-add-opening-wave.png' });
+  await expect(amount).toBeEnabled({ timeout: 5000 });
+  expect(await original.evaluate(el => el.isConnected)).toBe(true);
+  await amount.fill('28.50');
+  await dialog.getByLabel('Title', { exact: true }).fill('Coffee and a catch up');
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'test-results/quick-add-revised.png' });
+  await dialog.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Entry saved', exact: true })).toBeVisible();
+  await expect(dialog.locator('canvas').first()).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/quick-add-saving-wave.png' });
+  await expect(dialog).toBeHidden({ timeout: 7000 });
+});

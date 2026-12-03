@@ -44,7 +44,7 @@ export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
           {borrowed ? 'Keep track of who lent you money and mark loans as repaid when you settle them.' : 'See who still owes you and mark repayments as they come in.'}
         </p>
         <div className="mt-8">
-          <HeroBtn icon={Plus} onClick={() => openQuickAdd(kind)}>
+          <HeroBtn icon={Plus} onClick={(e) => openQuickAdd(kind, undefined, e.currentTarget)}>
             {borrowed ? 'Record borrowing' : 'Record lending'}
           </HeroBtn>
         </div>

@@ -161,3 +161,61 @@ test('Quick Add renders an optimistic entry and rolls it back after a rejection'
   await expect(page.getByText('Optimistic lunch', { exact: true })).toHaveCount(0);
   await expect(page.getByText('₹900.00', { exact: true })).toBeVisible();
 });
+
+for (const entry of [
+  { label: 'Income', action: 'Add income', field: 'Title', value: 'Wave salary', endpoint: 'income-entries' },
+  { label: 'Expense', action: 'Add expense', field: 'Title', value: 'Wave groceries', endpoint: 'expenses' },
+  { label: 'Borrow', action: 'Add borrow', field: 'Borrowed from', value: 'Alex', endpoint: 'borrows' },
+  { label: 'Lend', action: 'Add lend', field: 'Lent to', value: 'Sam', endpoint: 'lends' },
+]) {
+  test(`Quick Add wave confirms ${entry.label.toLowerCase()} and closes`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (entry.label === 'Lend') {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript(() => localStorage.setItem('darkMode', 'true'));
+    }
+    await setup(page);
+    let posts = 0;
+    await page.route(`**/api/${entry.endpoint}`, async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posts++;
+      await route.fulfill({ json: { ...route.request().postDataJSON(), _id: 'wave-test' } });
+    });
+    await page.getByRole('button', { name: entry.label === 'Income' ? 'Quick add' : 'Add expense', exact: true }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: entry.label, exact: true }).click();
+    await dialog.getByLabel('Amount').fill('42.50');
+    await dialog.getByLabel(entry.field, { exact: true }).fill(entry.value);
+    if (entry.label === 'Lend' || entry.label === 'Income') await page.screenshot({ path: `test-results/quick-add-${entry.label.toLowerCase()}.png` });
+    await dialog.getByRole('button', { name: entry.action, exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Entry saved', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('status')).toContainText('₹42.50');
+    await expect(dialog).toBeHidden({ timeout: 10000 });
+    expect(posts).toBe(1);
+  });
+}
+
+test('Quick Add keeps failed values and fits mobile without WebGL', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+      return type === 'webgl2' ? null : getContext.call(this, type, ...args);
+    };
+  });
+  await setup(page);
+  await page.route('**/api/expenses', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 400, json: { message: 'Rejected entry' } }) : route.fallback());
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Amount').fill('25');
+  await dialog.getByLabel('Title', { exact: true }).fill('Keep my details');
+  await dialog.getByRole('button', { name: 'Add expense', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('could not be saved');
+  await expect(dialog.getByLabel('Title', { exact: true })).toHaveValue('Keep my details');
+  await expect(dialog.getByLabel('Amount')).toHaveValue('25');
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/quick-add-mobile.png' });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

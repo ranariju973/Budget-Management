@@ -28,7 +28,7 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
         }
         title={<Money value={cur} dim="text-white/50" className="text-[52px] md:text-[80px]" />}
         right={
-          <HeroBtn icon={Plus} onClick={() => openQuickAdd(kind)}>
+          <HeroBtn icon={Plus} onClick={(e) => openQuickAdd(kind, undefined, e.currentTarget)}>
             {income ? 'Add income' : 'Add expense'}
           </HeroBtn>
         }

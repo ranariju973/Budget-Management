@@ -75,10 +75,10 @@ export default function Dashboard() {
         }
       >
         <div className="mt-8 flex flex-wrap gap-2">
-          <HeroBtn icon={ArrowDownLeft} onClick={() => openQuickAdd('income')}>
+          <HeroBtn icon={ArrowDownLeft} onClick={(e) => openQuickAdd('income', undefined, e.currentTarget)}>
             Add income
           </HeroBtn>
-          <HeroBtn icon={ArrowUpRight} onClick={() => openQuickAdd('expense')}>
+          <HeroBtn icon={ArrowUpRight} onClick={(e) => openQuickAdd('expense', undefined, e.currentTarget)}>
             Add expense
           </HeroBtn>
         </div>

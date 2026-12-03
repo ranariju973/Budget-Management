@@ -52,7 +52,7 @@ export function Hero({
             <Bell className="size-[18px]" strokeWidth={1.7} />
             <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-amber-300 ring-2 ring-[#a10e03]" />
           </button>
-          <button onClick={() => openQuickAdd()} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:bg-white/90 active:scale-[.97] sm:px-4" aria-label="Quick add">
+          <button onClick={(e) => openQuickAdd(undefined, undefined, e.currentTarget)} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:bg-white/90 active:scale-[.97] sm:px-4" aria-label="Quick add">
             <Plus className="size-4" strokeWidth={2.2} />
             <span className="hidden sm:inline">Quick add</span>
           </button>
@@ -76,7 +76,7 @@ export function Overlap({ children }: { children: ReactNode }) {
   return <div className="relative -mt-16 space-y-3 px-2.5 sm:px-3 md:-mt-20">{children}</div>
 }
 
-export function HeroBtn({ children, onClick, icon: Icon }: { children: ReactNode; onClick?: () => void; icon?: typeof Plus }) {
+export function HeroBtn({ children, onClick, icon: Icon }: { children: ReactNode; onClick?: React.MouseEventHandler<HTMLButtonElement>; icon?: typeof Plus }) {
   return (
     <button onClick={onClick} className="inline-flex h-12 min-w-[150px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-[#0f0d0c] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 active:translate-y-0 active:scale-[.97] md:min-w-[200px]">
       {Icon && <Icon className="size-4" strokeWidth={1.9} />}

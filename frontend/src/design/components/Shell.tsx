@@ -78,7 +78,7 @@ export default function Shell({
     // Quick Add is needed even if the connection drops after opening the app.
     loadQuickAdd().catch(() => {})
   }, [])
-  const [quick, setQuick] = useState<{ type: TxType; tx?: Tx } | null>(null)
+  const [quick, setQuick] = useState<{ type: TxType; tx?: Tx; source?: HTMLElement } | null>(null)
   const [hasOpenedQuick, setHasOpenedQuick] = useState(false)
   const [menu, setMenu] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -99,10 +99,10 @@ export default function Shell({
     toggleTheme,
     section,
     go,
-    openQuickAdd: (type = 'expense', tx) => {
+    openQuickAdd: (type = 'expense', tx, source) => {
       if (live.saving) { toast('Wait for the current entry to save.'); return }
       setHasOpenedQuick(true)
-      setQuick({ type, tx })
+      setQuick({ type, tx, source })
     },
     logout: onLogout,
     requestDelete: () => setConfirmDelete(true),
@@ -200,7 +200,7 @@ function SidebarBody({ onNavigate }: { onNavigate: (s: Section) => void }) {
         </div>
       </div>
 
-      <button onClick={() => openQuickAdd()} className="mt-4 flex items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-card transition hover:opacity-85 active:scale-[.97]">
+      <button onClick={(e) => openQuickAdd(undefined, undefined, e.currentTarget)} data-wave-direction="horizontal" className="mt-4 flex items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-medium text-card transition hover:opacity-85 active:scale-[.97]">
         <Plus className="size-4" strokeWidth={2.2} /> Quick add
       </button>
 

@@ -40,7 +40,7 @@ export type Store = {
   toggleTheme: () => void
   section: Section
   go: (s: Section) => void
-  openQuickAdd: (type?: TxType, tx?: Tx) => void
+  openQuickAdd: (type?: TxType, tx?: Tx, source?: HTMLElement) => void
   logout: () => void
   requestDelete: () => void
   openMenu: () => void

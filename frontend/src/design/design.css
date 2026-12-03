@@ -194,3 +194,21 @@
 @media (prefers-reduced-motion: reduce) {
   .finance-fresh { animation: none; }
 }
+
+.quick-add-dialog { max-height: 100%; }
+.quick-add-wave { isolation: isolate; }
+.quick-add-view { background: var(--card); padding: 100px 24px 96px; }
+.quick-add-header { position: absolute; inset: 0 0 auto; padding: 20px 24px; background: var(--card); }
+.quick-add-footer { position: absolute; inset: auto 0 0; padding: 16px 24px 24px; background: var(--card); }
+.quick-add-amount, .quick-add-intro {
+  background: radial-gradient(ellipse at 5% 0%, #fb923c 0%, transparent 60%), radial-gradient(ellipse at 100% 100%, #38bdf8 0%, transparent 60%), linear-gradient(135deg, #e34c87, #7c3aed 65%, #2563eb);
+}
+.quick-add-submit { background: linear-gradient(110deg, #c2415d, #7c3aed 60%, #2563eb); box-shadow: 0 6px 18px -8px #7c3aed88; }
+.quick-add-icon { color: #7c3aed; background: #7c3aed16; }
+.dark .quick-add-icon { color: #c4b5fd; background: #a78bfa22; }
+.quick-add-backdrop { animation: fade .18s ease-out; }
+@media (max-width: 380px) {
+  .quick-add-view { padding-left: 16px; padding-right: 16px; }
+  .quick-add-header, .quick-add-footer { padding-left: 16px; padding-right: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .quick-add-backdrop { animation: none; } }

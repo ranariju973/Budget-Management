@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { todayIndia } from '../../../services/financeService'
-import Loader from '../../../components/common/Loader'
+import BudgetBalance from '../BudgetBalance'
 import { ArrowDownLeft, ArrowUpRight, Receipt } from 'lucide-react'
-import { categoryTotals, dailySeries, monthKey, monthLabel, pctChange, shiftMonth } from '../../data'
+import { categoryTotals, dailySeries, monthKey, monthLabel, shiftMonth } from '../../data'
 import useHistoryPage, { historyRow } from '../../useHistoryPage'
 import { useStore } from '../../store'
 import { BarsChart } from '../charts'
-import { GlassStack, Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
-import { Card, CardHeader, CatIcon, Delta, Empty, LinkBtn, Money, TransactionRows, TransactionSkeleton } from '../ui'
+import { Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
+import { Card, CardHeader, CatIcon, Empty, LinkBtn, Money, TransactionRows, TransactionSkeleton } from '../ui'
 
 export default function Dashboard() {
   const { user, txs, month, goals, summary, daily, loading, totalsFor, pending, freshId, refresh, openQuickAdd, go } = useStore()
@@ -46,32 +46,7 @@ export default function Dashboard() {
         eyebrow="Track your balance, recent activity, and financial goals"
         title={<>Welcome back, {first}!</>}
         right={
-          <GlassStack>
-            <div className="flex items-center justify-between text-sm text-white/80">
-              <span>Budget balance</span>
-              <span className="tabular-nums">{monthLabel(month, 'short')}</span>
-            </div>
-            {summary && !loading ? <Money countUp value={balance} className="mt-3 block text-center text-5xl font-medium tracking-[-0.05em] text-white md:text-[56px]" dim="text-white/50" /> : <div className="mt-3 grid min-h-14 place-items-center">{loading ? <Loader variant="skeleton" label="Loading balance" /> : <span>Balance unavailable</span>}</div>}
-            <div className="mt-3 flex justify-center">
-              <span className="rounded-full bg-white/15 px-3 py-1">
-                <Delta value={pctChange(balance, prevBalance)} light suffix="vs last month" />
-              </span>
-            </div>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <div className="rounded-2xl bg-white/12 px-4 py-3">
-                <p className="flex items-center gap-1 text-xs text-white/70">
-                  <ArrowDownLeft className="size-3.5" /> Credited today
-                </p>
-                <Money key={credits} value={credits} sign className="animate-rise mt-1 block text-lg font-medium text-green-100" dim="text-white/55" />
-              </div>
-              <div className="rounded-2xl bg-white/12 px-4 py-3">
-                <p className="flex items-center gap-1 text-xs text-white/70">
-                  <ArrowUpRight className="size-3.5" /> Debited today
-                </p>
-                <Money key={debits} value={-debits} className="animate-rise mt-1 block text-lg font-medium text-red-100" dim="text-white/55" />
-              </div>
-            </div>
-          </GlassStack>
+          <BudgetBalance balance={balance} previous={prevBalance} month={month} credits={credits} debits={debits} loading={loading} available={!!summary} />
         }
       >
         <div className="mt-8 flex flex-wrap gap-2">

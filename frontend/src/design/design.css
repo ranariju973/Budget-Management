@@ -254,3 +254,32 @@
 .action-dialog-cancel { border: 1px solid var(--entry-line); border-radius: 15px; padding: 14px 18px; background: var(--entry-surface); font-size: 14px; font-weight: 500; }
 
 .quick-add-submit, .quick-add-type.is-selected, .primary-action.bg-ember { background-size: 100% 180%; background-position: top; }
+
+/* Warm glass and a single light sweep when the balance changes. */
+.budget-balance { perspective: 1000px; }
+.budget-balance-panel.glass {
+  background: radial-gradient(ellipse at 100% 0, #f5bf8c28, transparent 65%), linear-gradient(135deg, #ffffff24, #ffffff0a 60%, #5a00001a);
+  border-color: #ffe3c84d;
+  box-shadow: inset 0 1px 0 #fff4e533, inset 0 -1px 0 #5a000018, 0 18px 40px -24px #3d010075;
+  transition: transform .35s ease-out, box-shadow .35s ease-out;
+}
+.budget-balance-panel::before {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at var(--balance-spot-x, 50%) var(--balance-spot-y, 35%), #fff2dc28, transparent 65%);
+  opacity: 0; transition: opacity .35s;
+}
+.budget-balance-wallet { background: linear-gradient(135deg, #fff4e52e, #f5bf8c0d); box-shadow: inset 0 1px 0 #ffffff30; }
+.budget-balance-shine {
+  z-index: 0; background: linear-gradient(110deg, transparent 25%, #fff1d91c 43%, #ffffff30 50%, #fff1d91c 57%, transparent 75%);
+  transform: translateX(-130%); animation: budget-balance-sweep 1.4s ease-out .15s both;
+}
+@keyframes budget-balance-sweep { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
+@media (hover: hover) and (pointer: fine) {
+  .budget-balance:hover .budget-balance-panel { transform: translateY(-3px) rotateX(var(--balance-tilt-x, 0deg)) rotateY(var(--balance-tilt-y, 0deg)); box-shadow: inset 0 1px 0 #fff4e54d, 0 24px 44px -24px #3d010090; }
+  .budget-balance:hover .budget-balance-panel::before { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .budget-balance-panel.glass, .budget-balance-panel::before { transition: none; }
+  .budget-balance-shine { display: none; animation: none; }
+  .budget-balance:hover .budget-balance-panel { transform: none; }
+}

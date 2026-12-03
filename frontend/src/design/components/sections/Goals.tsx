@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, Pencil, Plus, X } from 'lucide-react'
 import { EXPENSE_CATEGORIES, categoryTotals, monthLabel } from '../../data'
 import { useStore } from '../../store'
@@ -6,15 +6,14 @@ import { GlassStack, Hero, Overlap, SummaryCards } from '../layout'
 import { Card, CatIcon, IconBtn, Money, PrimaryBtn, cx, inputCls } from '../ui'
 
 export default function Goals() {
-  const { txs, month, goals, setGoals } = useStore()
+  const { txs, month, goals, setGoals, requestAction } = useStore()
   const spent = Object.fromEntries(categoryTotals(txs, month).map((c) => [c.name, c.value]))
   const totalLimit = goals.reduce((s, g) => s + g.limit, 0)
   const totalSpent = goals.reduce((s, g) => s + (spent[g.category] ?? 0), 0)
   const free = EXPENSE_CATEGORIES.filter((c) => !goals.some((g) => g.category === c.name))
   const [newCat, setNewCat] = useState('')
   const [newLimit, setNewLimit] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
+  const limitInput = useRef<HTMLInputElement>(null)
   const cat = free.some((c) => c.name === newCat) ? newCat : free[0]?.name
   const ratio = totalLimit ? totalSpent / totalLimit : 0
 
@@ -53,28 +52,22 @@ export default function Goals() {
                 <div className="flex items-center gap-3">
                   <CatIcon name={g.category} />
                   <span className="flex-1 truncate text-lg font-medium tracking-[-0.02em]">{g.category}</span>
-                  <IconBtn icon={X} label="Remove goal" tone="danger" onClick={() => setGoals((a) => a.filter((x) => x.category !== g.category))} />
+                  <IconBtn icon={X} label="Remove goal" tone="danger" onClick={() => requestAction({ title: 'Remove goal?', description: `Remove the ${g.category} spending limit? Your transactions will be kept.`, confirmLabel: 'Remove goal', destructive: true, successTitle: 'Goal removed', onConfirm: () => setGoals((a) => a.filter((x) => x.category !== g.category)) })} />
                 </div>
                 <Money value={s} className="mt-8 block text-[40px] font-medium leading-none tracking-[-0.05em]" />
                 <div className="mt-2 flex items-center gap-2 text-sm text-muted">
                   of
-                  {editing === g.category ? (
-                    <form
-                      className="flex items-center gap-1"
-                      onSubmit={async (e) => {
-                        e.preventDefault()
-                        const v = parseFloat(draft)
-                        if (v > 0 && await setGoals((a) => a.map((x) => (x.category === g.category ? { ...x, limit: v } : x)))) setEditing(null)
-                      }}
-                    >
-                      <input autoFocus inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value.replace(/[^0-9.]/g, ''))} className="w-24 rounded-full border border-line bg-soft px-3 py-1 text-ink outline-none" />
-                      <IconBtn icon={Check} label="Save limit" type="submit" />
-                    </form>
-                  ) : (
-                    <button onClick={() => (setEditing(g.category), setDraft(String(g.limit)))} className="inline-flex items-center gap-1 rounded-full px-1 font-medium text-ink hover:text-ember-600">
-                      <Money value={g.limit} dim="opacity-50" /> <Pencil className="size-3" />
-                    </button>
-                  )}
+                  <button onClick={() => requestAction({
+                    title: 'Edit goal', confirmLabel: 'Save limit', successTitle: 'Goal updated',
+                    description: <label className="block">Monthly limit for {g.category}<input ref={limitInput} defaultValue={g.limit} inputMode="decimal" aria-label="Monthly limit" className={cx(inputCls, 'mt-3')} /></label>,
+                    onConfirm: async () => {
+                      const amount = Number(limitInput.current?.value)
+                      if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a limit greater than zero.')
+                      return setGoals(a => a.map(x => x.category === g.category ? { ...x, limit: amount } : x))
+                    },
+                  })} className="inline-flex items-center gap-1 rounded-full px-1 font-medium text-ink hover:text-ember-600">
+                    <Money value={g.limit} dim="opacity-50" /> <Pencil className="size-3" />
+                  </button>
                 </div>
                 <div className="mt-6 h-2.5 overflow-hidden rounded-full bg-soft">
                   <div className={cx('h-full rounded-full transition-all duration-700', over ? 'bg-debit' : 'bg-gradient-to-r from-ember-800 via-ember-600 to-ember-500')} style={{ width: `${Math.min(100, r * 100)}%` }} />

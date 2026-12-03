@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { DistortionWave, snapshot, type CaptureRequest, type DistortionWaveHandle } from 'distortion-waves'
+import { DistortionWave, type DistortionWaveHandle } from 'distortion-waves'
 import { ArrowDownLeft, ArrowUpRight, HandCoins, Handshake, Check, LoaderCircle, X, ArrowRight } from 'lucide-react'
 import { CURRENCY, EXPENSE_CATEGORIES, INCOME_CATEGORIES, newId, fmt, fmtDay, type Tx, type TxType } from '../data'
 import { useStore } from '../store'
 import { todayIndia } from '../../services/financeService'
 import { Field, cx, inputCls } from './ui'
+import { captureEntry, EMBER_PALETTE, WAVE_STYLE } from './waves'
 
 const TYPES: { value: TxType; label: string; icon: typeof HandCoins }[] = [
   { value: 'income', label: 'Income', icon: ArrowDownLeft },
@@ -12,31 +13,6 @@ const TYPES: { value: TxType; label: string; icon: typeof HandCoins }[] = [
   { value: 'borrowed', label: 'Borrow', icon: HandCoins },
   { value: 'lent', label: 'Lend', icon: Handshake },
 ]
-
-// Tailwind's zero-width solid borders must be explicit in the snapshot.
-// Otherwise the capture's clean document supplies medium-width borders.
-async function captureEntry({ element, slot, width, height, scale, background, ignore }: CaptureRequest) {
-  const layer = element.querySelector(`[data-dw-layer="${slot === 'content' ? 'content' : 'revealed'}"]`)
-  const picture = await snapshot(element, {
-    width, height, scale, background, skip: ignore,
-    force: el => {
-      const computed = getComputedStyle(el)
-      return {
-        'border-top-width': computed.borderTopWidth,
-        'border-right-width': computed.borderRightWidth,
-        'border-bottom-width': computed.borderBottomWidth,
-        'border-left-width': computed.borderLeftWidth,
-        ...(el === element ? {
-          position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto',
-          width: `${width}px`, height: `${height}px`, margin: '0',
-          'border-radius': '0', transform: 'none', translate: 'none',
-          opacity: '1', visibility: 'visible',
-        } : el === layer ? { opacity: '1', visibility: 'visible' } : {}),
-      }
-    },
-  })
-  return picture.canvas
-}
 
 type QuickState = { type: TxType; tx?: Tx; source?: HTMLElement }
 
@@ -53,7 +29,7 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
   const submitButton = useRef<HTMLButtonElement>(null)
   const wave = useRef<DistortionWaveHandle>(null)
   const savingRef = useRef(false)
-  const [opened, setOpened] = useState(!!t)
+  const [opened, setOpened] = useState(false)
   const [saving, setSaving] = useState(false)
   const [receipt, setReceipt] = useState<Tx | null>(null)
   const [finished, setFinished] = useState(false)
@@ -85,7 +61,6 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
   }, [])
 
   useEffect(() => {
-    if (t) return
     let cancelled = false
     const frame = requestAnimationFrame(async () => {
       await wave.current?.prepare()
@@ -102,7 +77,7 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
       wave.current?.play({ source })
     })
     return () => { cancelled = true; cancelAnimationFrame(frame) }
-  }, [initial.source, t])
+  }, [initial.source])
 
   useLayoutEffect(() => {
     if (!opened) return
@@ -152,8 +127,7 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
     const saved = await setTxs((all) => (t ? all.map((x) => (x.id === t.id ? next : x)) : [next, ...all]).sort((a, b) => +new Date(b.date) - +new Date(a.date)))
     savingRef.current = false
     setSaving(false)
-    if (saved && t) onClose()
-    else if (saved) setReceipt(next)
+    if (saved) setReceipt(next)
     else setError('This entry could not be saved. Your details are still here. Please try again.')
   }
 
@@ -228,7 +202,7 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
   const confirmation = (
     <div className="quick-add-view quick-add-receipt" role="status" aria-live="polite">
       <span className="quick-add-check"><Check className="size-9" /></span>
-      <p className="quick-add-receipt-label">{selected.label} added successfully</p>
+      <p className="quick-add-receipt-label">{selected.label} {t ? 'updated' : 'added'} successfully</p>
       <h3 className="mt-2 text-5xl font-semibold tracking-[-0.05em]">{CURRENCY}{fmt(receipt?.amount ?? value)}</h3>
       <p className="mt-4 max-w-full break-words text-lg font-medium">{receipt?.title}</p>
       <p className="mt-2 text-sm text-muted">{receipt && fmtDay(receipt.date)}{receipt?.person ? ` · ${receipt.person}` : receipt ? ` · ${receipt.category}` : ''}</p>
@@ -256,14 +230,14 @@ function Form({ initial, onClose }: { initial: QuickState; onClose: () => void }
   )
 
   return (
-    <div className="quick-add-backdrop fixed inset-0 z-50 flex items-end justify-center bg-[#17132b]/50 p-3 pb-[calc(.75rem+var(--safe-bottom))] pt-[calc(.75rem+var(--safe-top))] backdrop-blur-[6px] sm:items-center" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="quick-add-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ember-950/50 p-3 pb-[calc(.75rem+var(--safe-bottom))] pt-[calc(.75rem+var(--safe-top))] backdrop-blur-[6px] sm:items-center" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={t ? 'Edit entry' : 'Quick add'} tabIndex={-1} className="quick-add-dialog w-full max-w-lg overflow-y-auto rounded-[30px] bg-card shadow-2xl outline-none">
         <DistortionWave ref={wave}
           type={opened ? 'vertical' : initial.source?.dataset.waveDirection === 'horizontal' ? 'horizontal' : 'center'}
           source={opened ? submitButton : initial.source}
           revealed={opened ? !!receipt : undefined}
-          capture={captureEntry} palette="colorful" resolution={Math.min(window.devicePixelRatio || 1, 1.5)} reducedMotion="system"
-          waveStyle={{ anticipation: 0.12, travel: 1.25, linger: -0.05, rimFade: 0.45, hairlineLinger: 0.12, hairlineFade: 0.4, particleLife: 0.85, particleCount: 24, amplitude: 26, lensWidth: 110, aberration: 0.55, blur: 8, blurAhead: 35, blurBehind: 65 }}
+          capture={captureEntry} palette={EMBER_PALETTE} resolution={Math.min(window.devicePixelRatio || 1, 1.5)} reducedMotion="system"
+          waveStyle={WAVE_STYLE}
           onFinish={revealed => { if (!revealed) return; if (!opened) setOpened(true); else if (receipt) setFinished(true) }}
           className="quick-add-wave" style={{ borderRadius: 30, overflow: 'hidden', background: 'var(--card)' }}
           overlay={overlay} revealedContent={opened ? confirmation : undefined}>

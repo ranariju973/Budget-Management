@@ -15,6 +15,12 @@ export type Section =
 
 export type User = { _id?: string; id?: string; name: string; email: string }
 
+export type ActionRequest = {
+  title: string; description: React.ReactNode; confirmLabel: string;
+  onConfirm: () => Promise<boolean | void>; destructive?: boolean;
+  successTitle?: string; successMessage?: string;
+}
+
 export type Store = {
   summary?: any
   daily?: any
@@ -43,6 +49,7 @@ export type Store = {
   openQuickAdd: (type?: TxType, tx?: Tx, source?: HTMLElement) => void
   logout: () => void
   requestDelete: () => void
+  requestAction: (action: ActionRequest) => void
   openMenu: () => void
 }
 

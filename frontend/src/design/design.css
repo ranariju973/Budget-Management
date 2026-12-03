@@ -51,6 +51,7 @@
 }
 
 :root {
+  --ember-gradient: radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, .18), transparent 60%), linear-gradient(180deg, #5a0000 0%, #a10e03 26%, #dc420c 58%, #ee7a2f 80%, #f5bf8c 100%);
   --safe-top: 0px;
   --safe-bottom: 0px;
   --page: #efedeb;
@@ -65,6 +66,7 @@
 }
 
 .dark {
+  --ember-gradient: radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, .14), transparent 60%), linear-gradient(180deg, #3a0000 0%, #7d0a02 30%, #b8330a 62%, #c95a1e 85%, #8a3a14 100%);
   --page: #0c0807;
   --card: #161110;
   --soft: #201816;
@@ -101,16 +103,7 @@
 }
 
 @layer components {
-  .bg-ember {
-    background:
-      radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, 0.18), transparent 60%),
-      linear-gradient(180deg, #5a0000 0%, #a10e03 26%, #dc420c 58%, #ee7a2f 80%, #f5bf8c 100%);
-  }
-  .dark .bg-ember {
-    background:
-      radial-gradient(120% 70% at 85% 0%, rgba(255, 120, 40, 0.14), transparent 60%),
-      linear-gradient(180deg, #3a0000 0%, #7d0a02 30%, #b8330a 62%, #c95a1e 85%, #8a3a14 100%);
-  }
+  .bg-ember { background: var(--ember-gradient); }
   .glass {
     background: rgba(255, 255, 255, 0.14);
     border: 1px solid rgba(255, 255, 255, 0.2);
@@ -196,14 +189,14 @@
 }
 
 .quick-add-dialog {
-  --entry-surface: #fdfcfe; --entry-top: #eee9fc; --entry-aqua: #e4f4f4;
-  --entry-line: #e5e1ed; --entry-accent: #6650bb;
+  --entry-surface: #fffcfa; --entry-top: #fce4d8; --entry-aqua: #fff0df;
+  --entry-line: #edddd4; --entry-accent: #b33917;
   max-height: 100%; border: 1px solid #ffffff90;
-  box-shadow: 0 32px 100px -24px #15102480, 0 2px 8px #15102418;
+  box-shadow: 0 32px 100px -24px #3d010080, 0 2px 8px #3d010018;
 }
 .dark .quick-add-dialog {
-  --entry-surface: #1b1823; --entry-top: #302541; --entry-aqua: #173239;
-  --entry-line: #3a3247; --entry-accent: #c1a8f5; border-color: #b7a4dc30;
+  --entry-surface: #1c120e; --entry-top: #422016; --entry-aqua: #30200f;
+  --entry-line: #493025; --entry-accent: #f7b27a; border-color: #f7b27a30;
 }
 .quick-add-wave { isolation: isolate; }
 .quick-add-view {
@@ -230,20 +223,20 @@
 .dark .quick-add-types { background: #ffffff04; }
 .quick-add-type { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 10px 2px; border-radius: 11px; color: var(--muted); font-size: 11px; font-weight: 500; transition: color .2s, background .2s, box-shadow .2s; }
 .quick-add-type svg { color: inherit; }
-.quick-add-type:hover:not(:disabled):not(.is-selected) { color: var(--entry-accent); background: #6650bb0a; }
-.quick-add-type.is-selected { color: #fff; background: linear-gradient(125deg, #7d63be, #51408b); box-shadow: 0 3px 8px #51408b25, inset 0 1px 0 #ffffff30; }
+.quick-add-type:hover:not(:disabled):not(.is-selected) { color: var(--entry-accent); background: #b339170a; }
+.quick-add-type.is-selected { color: #fff; background: var(--ember-gradient); box-shadow: 0 3px 8px #8f0b0225, inset 0 1px 0 #ffffff30; }
 .quick-add-type:disabled:not(.is-selected) { opacity: .4; }
 .quick-add-dialog .quick-add-input { background: #ffffff70; border-color: var(--entry-line); border-radius: 13px; padding: 11px 13px; font-size: 14px; }
-.quick-add-dialog .quick-add-input:focus { background: var(--entry-surface); border-color: var(--entry-accent); box-shadow: 0 0 0 3px #8b70c912; }
+.quick-add-dialog .quick-add-input:focus { background: var(--entry-surface); border-color: var(--entry-accent); box-shadow: 0 0 0 3px #dc420c12; }
 .dark .quick-add-dialog .quick-add-input { background: #ffffff04; }
 .quick-add-footer { position: absolute; inset: auto 0 0; padding: 16px 28px 24px; background: var(--entry-surface); }
-.quick-add-submit { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; padding: 15px 18px; border: 1px solid #ffffff20; border-radius: 15px; color: #fff; background: linear-gradient(115deg, #7d63be, #53408e 65%, #3d496f); box-shadow: 0 6px 16px -7px #51408b70, inset 0 1px 0 #ffffff22; font-size: 14px; font-weight: 600; transition: opacity .2s, transform .2s; }
+.quick-add-submit { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; padding: 15px 18px; border: 1px solid #ffffff20; border-radius: 15px; color: #fff; background: var(--ember-gradient); box-shadow: 0 6px 16px -7px #8f0b0270, inset 0 1px 0 #ffffff22; font-size: 14px; font-weight: 600; transition: opacity .2s, transform .2s; }
 .quick-add-submit:hover:not(:disabled) { filter: brightness(1.1); }
 .quick-add-submit:active:not(:disabled) { transform: scale(.985); }
 .quick-add-submit:disabled { opacity: .45; }
 .quick-add-submit:focus-visible, .quick-add-type:focus-visible { outline: 2px solid var(--entry-accent); outline-offset: 3px; }
 .quick-add-receipt { display: flex; min-height: 490px; height: 100%; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.quick-add-check { display: grid; width: 74px; height: 74px; margin-bottom: 24px; place-items: center; border-radius: 50%; color: var(--entry-accent); background: #9e83cf18; border: 1px solid #9e83cf35; box-shadow: 0 0 0 10px #9e83cf08; }
+.quick-add-check { display: grid; width: 74px; height: 74px; margin-bottom: 24px; place-items: center; border-radius: 50%; color: var(--entry-accent); background: #dc420c18; border: 1px solid #dc420c35; box-shadow: 0 0 0 10px #dc420c08; }
 .quick-add-receipt-label { color: var(--entry-accent); font-size: 12px; font-weight: 500; }
 .quick-add-receipt-rule { width: 100%; margin: 24px 0; border-top: 1px dashed var(--entry-line); }
 .quick-add-backdrop { animation: fade .16s ease-out; }
@@ -254,3 +247,10 @@
   .quick-add-amount-input input { font-size: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .quick-add-backdrop { animation: none; } }
+
+.action-dialog-view { min-height: 260px; padding-top: 96px; }
+.action-dialog-no-footer { padding-bottom: 28px; }
+.action-dialog-success { display: flex; min-height: 170px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.action-dialog-cancel { border: 1px solid var(--entry-line); border-radius: 15px; padding: 14px 18px; background: var(--entry-surface); font-size: 14px; font-weight: 500; }
+
+.quick-add-submit, .quick-add-type.is-selected, .primary-action.bg-ember { background-size: 100% 180%; background-position: top; }

@@ -6,7 +6,7 @@ import { GlassStack, Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
 import { Avatar, Card, CardHeader, Chips, Empty, IconBtn, Money, cx } from '../ui'
 
 export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
-  const { txs, setTxs, openQuickAdd } = useStore()
+  const { txs, setTxs, requestAction, openQuickAdd } = useStore()
   const [filter, setFilter] = useState<'all' | 'pending' | 'repaid'>('all')
   const borrowed = kind === 'borrowed'
   const all = txs.filter((t) => t.type === kind)
@@ -82,8 +82,8 @@ export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
                         <p className="truncate text-[13px] text-muted">{t.title}</p>
                       </div>
                       <div className="flex opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
-                        <IconBtn icon={Pencil} label="Edit" onClick={() => openQuickAdd(kind, t)} />
-                        <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => setTxs((a) => a.filter((x) => x.id !== t.id))} />
+                        <IconBtn icon={Pencil} label="Edit" onClick={(e) => openQuickAdd(kind, t, e.currentTarget)} />
+                        <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => requestAction({ title: 'Delete entry?', description: <>Remove <strong className="text-ink">{t.title}</strong> from your records? This cannot be undone.</>, confirmLabel: 'Delete entry', destructive: true, successTitle: 'Entry deleted', onConfirm: () => setTxs((a) => a.filter((x) => x.id !== t.id)) })} />
                       </div>
                     </div>
                     <div className="flex items-end justify-between gap-3">
@@ -98,7 +98,7 @@ export default function Debts({ kind }: { kind: 'borrowed' | 'lent' }) {
                       </div>
                       <button
                         disabled={done}
-                        onClick={() => toggle(t)}
+                        onClick={() => requestAction({ title: 'Record repayment?', description: 'Confirm this repayment and update the outstanding debt.', confirmLabel: 'Mark repaid', successTitle: 'Repayment recorded', onConfirm: () => toggle(t) })}
                         className={cx(
                           'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition',
                           done ? 'bg-credit/10 text-credit hover:bg-credit/15' : 'bg-ember-500/12 text-ember-600 hover:bg-ember-500/20 dark:text-ember-300',

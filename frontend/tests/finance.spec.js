@@ -243,3 +243,113 @@ test('Quick Add opening bends the form without replacing its DOM', async ({ page
   await page.screenshot({ path: 'test-results/quick-add-saving-wave.png' });
   await expect(dialog).toBeHidden({ timeout: 7000 });
 });
+
+test('editing an entry uses the ember wave and confirms the saved changes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  let input;
+  await page.route('**/api/expenses/groceries', async route => {
+    input = route.request().postDataJSON();
+    await route.fulfill({ json: { ...input, _id: 'groceries' } });
+  });
+  await page.getByRole('button', { name: 'Expenses', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Edit entry' });
+  await dialog.getByLabel('Amount').fill('125');
+  await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('updated successfully');
+  expect(input.amount).toBe(125);
+  await expect(dialog).toBeHidden({ timeout: 7000 });
+});
+
+test('delete confirmation cancels safely, retains failures and waves after success', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  let deletes = 0;
+  let reject = true;
+  await page.route('**/api/expenses/groceries', async route => {
+    expect(route.request().method()).toBe('DELETE');
+    deletes++;
+    await route.fulfill({ status: reject ? 400 : 200, json: reject ? { message: 'Cannot delete this entry' } : {} });
+  });
+  await page.getByRole('button', { name: 'Expenses', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).first().click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Weekend groceries');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(deletes).toBe(0);
+  await page.getByRole('button', { name: 'Delete', exact: true }).first().click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete entry', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  expect(deletes).toBe(1);
+  reject = false;
+  await dialog.getByRole('button', { name: 'Delete entry', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Entry deleted');
+  expect(deletes).toBe(2);
+  await expect(dialog).toBeHidden({ timeout: 7000 });
+});
+
+test('goal editing and removal use the shared action card', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  let goal = { _id: 'goal1', category: 'Groceries', limit: 300 };
+  await page.route('**/api/budget-goals*', async route => {
+    if (route.request().method() === 'POST') goal = { ...goal, ...route.request().postDataJSON() };
+    await route.fulfill({ json: [goal] });
+  });
+  await page.route('**/api/budget-goals/goal1', route => route.fulfill({ json: {} }));
+  await page.getByRole('button', { name: 'Goals', exact: true }).first().click();
+  await page.getByRole('button').filter({ hasText: '₹300.00' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Monthly limit').fill('500');
+  await dialog.getByRole('button', { name: 'Save limit', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Goal updated');
+  expect(goal.limit).toBe(500);
+  await expect(dialog).toBeHidden({ timeout: 7000 });
+  await page.getByRole('button', { name: 'Remove goal' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove goal', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Goal removed');
+});
+
+test('repayment uses the shared wave confirmation and sends one mutation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  const debt = { _id: 'debt1', personName: 'Alex', reason: 'Lunch', amount: 50, date: today, isPaid: false };
+  let writes = 0;
+  await page.route('**/api/borrows', route => route.fulfill({ json: [debt] }));
+  await page.route('**/api/borrows/debt1/mark-paid', route => {
+    writes++;
+    debt.isPaid = true;
+    return route.fulfill({ json: debt });
+  });
+  await page.getByRole('button', { name: 'Borrowing', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Mark repaid', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  expect(writes).toBe(0);
+  await dialog.getByRole('button', { name: 'Mark repaid', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Repayment recorded');
+  expect(writes).toBe(1);
+});
+
+test('shared group and account dialogs use the ember wave and cancel safely', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await setup(page);
+  let accountDeletes = 0;
+  await page.route('**/api/auth/account', route => { accountDeletes++; return route.fulfill({ json: {} }); });
+  await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('canvas').first()).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Delete account', exact: true })).toBeEnabled();
+  await page.screenshot({ path: 'test-results/ember-action-dialog.png' });
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(accountDeletes).toBe(0);
+  await page.getByRole('button', { name: 'Split', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Create group', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('canvas').first()).toBeVisible();
+  await expect(page.getByRole('dialog').getByLabel('Group name')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});

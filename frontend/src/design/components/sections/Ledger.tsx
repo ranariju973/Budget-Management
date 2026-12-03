@@ -6,7 +6,7 @@ import { Hero, HeroBtn, Overlap, SummaryCards } from '../layout'
 import { Card, CardHeader, CatIcon, Delta, Empty, GlassPill, IconBtn, Money, TransactionRows, TransactionSkeleton } from '../ui'
 
 export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
-  const { txs, setTxs, month, openQuickAdd, loading, totalsFor, freshId } = useStore()
+  const { txs, setTxs, requestAction, month, openQuickAdd, loading, totalsFor, freshId } = useStore()
   const income = kind === 'income'
   const cur = totalsFor(month)[kind]
   const prev = totalsFor(shiftMonth(month, -1))[kind]
@@ -47,8 +47,8 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
             {loading ? <TransactionSkeleton /> : (
               <>
                 <TransactionRows rows={rows} freshId={freshId} showType={false} actions={t => <>
-                  {t.recordId && <IconBtn icon={Pencil} label="Edit" onClick={() => openQuickAdd(kind, t)} />}
-                  {t.recordId && <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => setTxs(a => a.filter(x => x.id !== t.id))} />}
+                  {t.recordId && <IconBtn icon={Pencil} label="Edit" onClick={(e) => openQuickAdd(kind, t, e.currentTarget)} />}
+                  {t.recordId && <IconBtn icon={Trash2} label="Delete" tone="danger" onClick={() => requestAction({ title: 'Delete entry?', description: <>Remove <strong className="text-ink">{t.title}</strong> from your records? This cannot be undone.</>, confirmLabel: 'Delete entry', destructive: true, successTitle: 'Entry deleted', onConfirm: () => setTxs(a => a.filter(x => x.id !== t.id)) })} />}
                 </>} />
                 {!rows.length && <Empty icon={Receipt} title={`No ${income ? 'income' : 'expenses'} yet`} text={`Use “${income ? 'Add income' : 'Add expense'}” to record your first entry for this month.`} />}
               </>

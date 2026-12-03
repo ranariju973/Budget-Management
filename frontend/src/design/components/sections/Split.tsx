@@ -118,7 +118,7 @@ export default function Split({ joinCode }: { joinCode?: string }) {
 }
 
 function GroupDetail({ group }: { group: Group }) {
-  const { setGroups } = useStore()
+  const { setGroups, requestAction } = useStore()
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState('You')
@@ -199,7 +199,7 @@ function GroupDetail({ group }: { group: Group }) {
                     <span className="flex-1 truncate font-medium">{s.to}</span>
                     <Money value={s.amount} className="font-medium" />
                     <button
-                      onClick={() => update((g) => ({ ...g, settlements: [...g.settlements, { ...s, date: new Date().toISOString() }] }))}
+                      onClick={() => requestAction({ title: 'Settle group?', description: 'Settle the entire group and close its current balance?', confirmLabel: 'Settle group', successTitle: 'Group settled', onConfirm: () => update((g) => ({ ...g, settlements: [...g.settlements, { ...s, date: new Date().toISOString() }] })) })}
                       className="rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-card transition hover:opacity-85"
                     >
                       Settle group

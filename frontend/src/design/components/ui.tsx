@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { ArrowDownRight, ArrowUpRight, X, type LucideIcon } from 'lucide-react'
 import { CURRENCY, categoryMeta, fmt, fmtWhen, isCredit, type Tx } from '../data'
+
+const WaveSurface = lazy(() => import('./waves').then(module => ({ default: module.WaveSurface })))
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -165,7 +167,7 @@ export function TxRow({ tx, actions, showType = true }: { tx: Tx; actions?: Reac
   )
 }
 
-export function IconBtn({ icon: Icon, label, onClick, type = 'button', tone = 'default' }: { icon: LucideIcon; label: string; onClick?: () => void; type?: 'button' | 'submit'; tone?: 'default' | 'danger' }) {
+export function IconBtn({ icon: Icon, label, onClick, type = 'button', tone = 'default' }: { icon: LucideIcon; label: string; onClick?: React.MouseEventHandler<HTMLButtonElement>; type?: 'button' | 'submit'; tone?: 'default' | 'danger' }) {
   return (
     <button
       onClick={onClick}
@@ -197,7 +199,7 @@ export function PrimaryBtn({ children, onClick, type = 'button', className = '',
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={cx('inline-flex items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 text-[15px] font-medium text-card transition hover:opacity-85 active:scale-[0.98] disabled:opacity-40', className)}
+      className={cx('primary-action inline-flex items-center justify-center gap-2 rounded-full bg-ember px-5 py-3 text-[15px] font-medium text-white transition hover:opacity-85 active:scale-[0.98] disabled:opacity-40', className)}
     >
       {children}
     </button>
@@ -224,31 +226,53 @@ export function Chips<T extends string>({ value, onChange, options }: { value: T
   )
 }
 
-export function Modal({ open, onClose, title, children, width = 'max-w-lg' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; width?: string }) {
-  useEffect(() => {
-    if (!open) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [open, onClose])
+type ModalProps = {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; width?: string;
+  footer?: ReactNode; revealedContent?: ReactNode; revealed?: boolean;
+  source?: { current: HTMLElement | null }; onFinish?: () => void; onReady?: () => void;
+}
+export function Modal({ open, width = 'max-w-lg', ...props }: ModalProps) {
   const reduced = useReducedMotion()
-  return (
-    <AnimatePresence>
-    {open && (
-    <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : 0.18 }} className="fixed inset-0 z-50 flex items-end justify-center bg-ember-950/45 p-3 pb-[calc(0.75rem+var(--safe-bottom))] pt-[calc(0.75rem+var(--safe-top))] backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
-      <m.div initial={{ y: reduced ? 0 : 16, scale: reduced ? 1 : 0.985 }} animate={{ y: 0, scale: 1 }} exit={{ y: reduced ? 0 : 12 }} role="dialog" aria-modal="true" aria-label={title} className={cx('max-h-full w-full overflow-y-auto rounded-[30px] bg-card p-6 shadow-2xl md:p-7', width)} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-2xl font-semibold tracking-[-0.03em]">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full bg-soft text-muted transition hover:text-ink">
-            <X className="size-4" />
-          </button>
-        </div>
-        {children}
-      </m.div>
-    </m.div>
-    )}
-    </AnimatePresence>
-  )
+  return <AnimatePresence>{open && <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .16 }}
+    className="fixed inset-0 z-50 flex items-end justify-center bg-ember-950/50 p-3 pb-[calc(.75rem+var(--safe-bottom))] pt-[calc(.75rem+var(--safe-top))] backdrop-blur-[6px] sm:items-center"
+    onMouseDown={e => { if (e.target === e.currentTarget) props.onClose() }}>
+    <ModalBody {...props} width={width} />
+  </m.div>}</AnimatePresence>
+}
+function ModalBody({ onClose, title, children, width, footer, revealedContent, revealed, source, onFinish, onReady }: Omit<ModalProps, 'open'>) {
+  const dialog = useRef<HTMLDivElement>(null)
+  const [trigger] = useState(() => document.activeElement)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.current?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current()
+      if (e.key !== 'Tab') return
+      const controls = Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]') ?? [])
+        .filter(el => el.getClientRects().length && !el.closest('[inert], [aria-hidden="true"]'))
+      const first = controls[0], last = controls[controls.length - 1]
+      if (!first) { e.preventDefault(); return }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { e.preventDefault(); first.focus() }
+    }
+    window.addEventListener('keydown', key)
+    return () => { document.body.style.overflow = overflow; window.removeEventListener('keydown', key); if (previous?.isConnected) previous.focus() }
+  }, [])
+  return <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className={cx('quick-add-dialog max-h-full w-full overflow-y-auto rounded-[30px] outline-none', width)}>
+    <Suspense fallback={<div className="quick-add-view action-dialog-view" role="status">Opening…</div>}>
+    <WaveSurface openingSource={trigger} source={source} revealed={revealed} onFinish={onFinish} onReady={onReady}
+      revealedContent={revealedContent && <div className="quick-add-view action-dialog-view">{revealedContent}</div>}
+      overlay={<><div className="quick-add-header flex items-center justify-between gap-3"><h2 className="quick-add-title">{title}</h2>
+        <button onClick={onClose} aria-label="Close" className="grid size-10 shrink-0 place-items-center rounded-full text-muted"><X className="size-4" /></button></div>
+        {footer && <div className="quick-add-footer">{footer}</div>}</>}>
+      <div className={cx('quick-add-view action-dialog-view', !footer && 'action-dialog-no-footer')}>{children}</div>
+    </WaveSurface>
+    </Suspense>
+  </div>
 }
 
 export function TransactionRows({ rows, freshId, actions, showType = true }: { rows: Tx[]; freshId?: string; actions?: (tx: Tx) => ReactNode; showType?: boolean }) {

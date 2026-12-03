@@ -1,3 +1,5 @@
+import ActionDialog from './ActionDialog'
+import type { ActionRequest } from '../store'
 import { nativeAvailable, nativeRequest } from '../../services/nativeBridge'
 import useFinanceStore from '../useFinanceStore'
 import toast from 'react-hot-toast'
@@ -28,7 +30,7 @@ import {
 } from 'lucide-react'
 import { monthKey, recentMonths, type Tx, type TxType } from '../data'
 import { StoreCtx, useStore, type Section, type Store, type User } from '../store'
-import { Avatar, Card, Logo, Modal, PrimaryBtn, TransactionSkeleton, cx } from './ui'
+import { Avatar, Card, Logo, TransactionSkeleton, cx } from './ui'
 import Dashboard from './sections/Dashboard'
 import Search from './sections/Search'
 import Ledger from './sections/Ledger'
@@ -81,7 +83,7 @@ export default function Shell({
   const [quick, setQuick] = useState<{ type: TxType; tx?: Tx; source?: HTMLElement } | null>(null)
   const [hasOpenedQuick, setHasOpenedQuick] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [action, setAction] = useState<ActionRequest | null>(null)
 
   const go = useCallback((s: Section) => {
     setSection(s)
@@ -105,7 +107,8 @@ export default function Shell({
       setQuick({ type, tx, source })
     },
     logout: onLogout,
-    requestDelete: () => setConfirmDelete(true),
+    requestDelete: () => setAction({ title: 'Delete account?', description: "This permanently removes your profile, transactions and goals. Shared group records remain available to other members. This can't be undone.", confirmLabel: 'Delete account', destructive: true, onConfirm: deleteAccount }),
+    requestAction: setAction,
     openMenu: () => setMenu(true),
   }
 
@@ -154,19 +157,7 @@ export default function Shell({
           </div>
         )}
 
-        <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete account?" width="max-w-md">
-          <p className="text-[15px] text-muted">
-            This permanently removes your profile, transactions and goals. Shared group records remain available to other members. This can't be undone.
-          </p>
-          <div className="mt-6 flex gap-2">
-            <button onClick={() => setConfirmDelete(false)} className="flex-1 rounded-full bg-soft py-3 font-medium">
-              Cancel
-            </button>
-            <PrimaryBtn onClick={deleteAccount} className="flex-1 !bg-debit !text-white">
-              Delete account
-            </PrimaryBtn>
-          </div>
-        </Modal>
+        {action && <ActionDialog request={action} onClose={() => setAction(null)} />}
       </div>
     </StoreCtx.Provider>
   )

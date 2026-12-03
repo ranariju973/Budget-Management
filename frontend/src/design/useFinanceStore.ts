@@ -196,7 +196,6 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
     let actualId = '';
     const ok = await mutate(async () => {
       for (const old of txs) if (!next.some(t => t.id === old.id) && old.recordId) {
-        if (!window.confirm('Delete this entry?')) return;
         await api.delete(paths[old.type] + '/' + old.recordId);
       }
       for (const t of next) {
@@ -204,7 +203,6 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
         if (old === t) continue;
         if (old && old.status !== t.status && ['borrowed','lent'].includes(t.type)) {
           if (old.status === 'repaid') throw new Error('This repayment is already recorded.');
-          if (!window.confirm('Confirm this repayment and update the debt?')) return;
           await api.patch(paths[t.type] + '/' + old.recordId + '/mark-paid');
           continue;
         }
@@ -243,7 +241,7 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
       if (!old) { await api.post('/split-groups', { name: g.name }); continue; }
       if (g.members.length !== old.members.length) throw new Error('Use the invite link so this person can join with their account.');
       if (g.settlements.length !== old.settlements.length) {
-        if (window.confirm('Settle the entire group and close its current balance?')) await api.patch('/split-groups/' + g.id + '/settle');
+        await api.patch('/split-groups/' + g.id + '/settle');
       }
       for (const e of g.expenses) if (!old.expenses.some(o => o.id === e.id)) {
         const names = groupDetails.current[g.id]?.names || {};

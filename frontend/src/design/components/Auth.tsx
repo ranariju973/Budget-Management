@@ -5,8 +5,8 @@ import hero from '../assets/hero-claw.png'
 
 import { Avatar, Field, Logo, cx, inputCls } from './ui'
 
-// On mobile the form sits directly on the ember gradient, so inputs become glass.
-const field = cx(inputCls, 'max-md:border-white/25 max-md:bg-white/15 max-md:text-white max-md:placeholder:text-white/60 max-md:focus:border-white/50 max-md:focus:bg-white/20')
+// Keep the form on the ember gradient at every screen size.
+const field = cx(inputCls, 'border-white/25 bg-white/15 text-white placeholder:text-white/60 focus:border-white/50 focus:bg-white/20')
 
 export function GoogleMark({ className = 'size-5' }: { className?: string }) {
   return (
@@ -19,11 +19,15 @@ export function GoogleMark({ className = 'size-5' }: { className?: string }) {
   )
 }
 
-function Promo({ compact = false }: { compact?: boolean }) {
+function Promo({ compact = false, side = 'right' }: { compact?: boolean; side?: 'left' | 'right' }) {
   return (
-    <div className={cx('relative h-full overflow-hidden', !compact && 'bg-ember')}>
+    <div className="relative h-full overflow-hidden">
+      <div className="absolute inset-0" style={compact ? undefined : {
+        maskImage: `linear-gradient(to ${side === 'left' ? 'left' : 'right'}, transparent 0%, rgba(0,0,0,.12) 10%, rgba(0,0,0,.55) 24%, black 42%)`,
+      }}>
       <img src={hero} alt="Robotic claw holding a black FinKart card" className={cx('absolute inset-0 h-full w-full object-cover', compact ? 'object-[50%_20%] [mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : 'object-top')} />
       {!compact && <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#e2490d]/10 to-[#ee7a2f]/95" />}
+      </div>
       <div className="relative flex h-full flex-col justify-between p-6 pt-[calc(1.5rem+var(--safe-top))] text-white md:p-10">
         <div className="flex items-center gap-2">
           <Logo className="size-7" />
@@ -66,12 +70,12 @@ export default function Auth({
   const signup = mode === 'signup'
   const ease = 'transition-transform duration-[800ms] ease-[cubic-bezier(.75,0,.2,1)]'
   return (
-    <div className="bg-ember min-h-screen md:p-4">
-      <div className="relative mx-auto min-h-dvh max-w-[1400px] overflow-hidden bg-transparent md:min-h-[calc(100vh-32px)] md:rounded-[32px] md:bg-card md:shadow-2xl md:shadow-black/30">
+    <div className="bg-ember min-h-screen">
+      <div className="relative mx-auto min-h-dvh max-w-[1400px] overflow-hidden bg-transparent">
         <div className={cx('absolute inset-y-0 left-0 hidden w-1/2 md:block', ease, signup ? 'translate-x-0' : 'translate-x-full')}>
-          <Promo />
+          <Promo side={signup ? 'left' : 'right'} />
         </div>
-        <div className={cx('flex min-h-[inherit] flex-col md:absolute md:inset-y-0 md:left-0 md:w-1/2', ease, signup ? 'md:translate-x-full' : 'md:translate-x-0')}>
+        <div className={cx('flex min-h-[inherit] flex-col md:relative md:w-1/2', ease, signup ? 'md:translate-x-full' : 'md:translate-x-0')}>
           <div className="h-[calc(16rem+var(--safe-top))] md:hidden">
             <Promo compact />
           </div>
@@ -104,19 +108,19 @@ function AuthForm({ signup, onAuth, onGoogle, onSwitch }: { signup: boolean; onA
   }
   return (
     <div className="animate-rise w-full max-w-[400px] [animation-delay:250ms]">
-      <span className="bg-ember hidden size-12 place-items-center rounded-2xl text-white md:grid">
+      <span className="hidden size-12 place-items-center rounded-2xl bg-white/15 text-white md:grid">
         <Logo className="size-6" />
       </span>
-      <h1 className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.05em] max-md:text-white md:mt-6">{signup ? 'Create your account' : 'Welcome back'}</h1>
-      <p className="mt-3 text-muted max-md:text-white/75">{signup ? 'Start budgeting in under a minute.' : 'Sign in to see your balance and recent activity.'}</p>
+      <h1 className="mt-2 text-[40px] font-semibold leading-none tracking-[-0.05em] text-white md:mt-6">{signup ? 'Create your account' : 'Welcome back'}</h1>
+      <p className="mt-3 text-white/75">{signup ? 'Start budgeting in under a minute.' : 'Sign in to see your balance and recent activity.'}</p>
 
-      <button onClick={onGoogle} type="button" className="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-full border border-line bg-card text-[15px] font-medium shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] transition hover:bg-soft max-md:border-transparent max-md:bg-white max-md:text-[#0f0d0c]">
+      <button onClick={onGoogle} type="button" className="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-full border-0 bg-white text-[15px] font-medium text-[#0f0d0c] shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] transition hover:bg-white/90">
         <GoogleMark /> {signup ? 'Sign up with Google' : 'Continue with Google'}
       </button>
-      <div className="my-6 flex items-center gap-3 text-xs text-muted max-md:text-white/70">
-        <span className="h-px flex-1 bg-line max-md:bg-white/25" /> or with email <span className="h-px flex-1 bg-line max-md:bg-white/25" />
+      <div className="my-6 flex items-center gap-3 text-xs text-white/70">
+        <span className="h-px flex-1 bg-white/25" /> or with email <span className="h-px flex-1 bg-white/25" />
       </div>
-      <form onSubmit={submit} className="space-y-4 max-md:[&_label>span]:text-white/80" noValidate>
+      <form onSubmit={submit} className="space-y-4 [&_label>span]:text-white/80" noValidate>
         {signup && (
           <Field label="Full name">
             <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nixtio Harper" autoComplete="name" />
@@ -128,24 +132,24 @@ function AuthForm({ signup, onAuth, onGoogle, onSwitch }: { signup: boolean; onA
         <Field label="Password">
           <div className="relative">
             <input className={cx(field, 'pr-12')} type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={signup ? 'At least 8 characters' : 'Your password'} autoComplete={signup ? 'new-password' : 'current-password'} />
-            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink max-md:text-white/70">
+            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-white/70 hover:text-white">
               {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </Field>
-        {error && <p role="alert" className="text-sm text-debit max-md:text-amber-200">{error}</p>}
+        {error && <p role="alert" className="text-sm text-amber-200">{error}</p>}
         <div className="flex gap-2 pt-2">
-          <button disabled={busy} type="submit" className="h-12 flex-1 rounded-full bg-ink shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] text-[15px] font-medium text-card transition hover:opacity-85">
+          <button disabled={busy} type="submit" className="h-12 flex-1 rounded-full bg-white shadow-[0_4px_4px_0_rgba(0,0,0,0.25)] text-[15px] font-medium text-[#7d0a02] transition hover:opacity-85">
             {busy ? <Loader label={signup ? 'Creating account' : 'Signing in'} /> : signup ? 'Create account' : 'Sign in'}
           </button>
-          <button disabled={busy} type="submit" aria-label="Continue" className="bg-ember grid size-12 place-items-center rounded-full text-white max-md:!bg-white max-md:text-ember-600">
-            <ArrowRight className="size-5" stroke="var(--color-white)" />
+          <button disabled={busy} type="submit" aria-label="Continue" className="grid size-12 place-items-center rounded-full bg-white text-[#7d0a02]">
+            <ArrowRight className="size-5" stroke="currentColor" />
           </button>
         </div>
       </form>
-      <p className="mt-8 text-center text-sm text-muted max-md:text-white/75">
+      <p className="mt-8 text-center text-sm text-white/75">
         {signup ? 'Already have an account?' : 'New to FinKart?'}{' '}
-        <button onClick={onSwitch} className="font-medium text-ink underline-offset-4 hover:underline max-md:text-white">
+        <button onClick={onSwitch} className="font-medium text-white underline-offset-4 hover:underline">
           {signup ? 'Sign in' : 'Create an account'}
         </button>
       </p>

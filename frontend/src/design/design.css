@@ -290,3 +290,10 @@
 @media(prefers-reduced-motion:reduce){.cloud-upload{animation:none}}
 
 :root{--ow-font-text: 'Inter Tight',system-ui,sans-serif;}
+
+@media(max-width:767px){
+ .mobile-gradient-blend::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,transparent 64%,var(--page) 100%)}
+ .search-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+.search-date{display:flex;min-width:0;flex-direction:column;gap:6px;color:white;font-size:12px}
+.search-date input{width:100%;min-width:0;min-height:44px;box-sizing:border-box;color:white;color-scheme:dark}

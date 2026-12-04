@@ -49,7 +49,7 @@ export default function Dashboard() {
           <BudgetBalance balance={balance} previous={prevBalance} month={month} credits={credits} debits={debits} loading={loading} available={!!summary} />
         }
       >
-        <div className="mt-8 flex flex-wrap gap-2">
+        <div className="mt-8 flex flex-wrap justify-center gap-2 md:justify-start">
           <HeroBtn icon={ArrowDownLeft} onClick={(e) => openQuickAdd('income', undefined, e.currentTarget)}>
             Add income
           </HeroBtn>

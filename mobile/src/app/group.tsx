@@ -193,7 +193,7 @@ export default function Group() {
                 const result = await action("/invite", "POST");
                 if (result)
                   await Share.share({
-                    message: `${result.inviteLink}\nOpen in FinKart Preview: finkartexpo://join/${result.inviteToken}`,
+                    message: `${result.inviteLink}\nOpen in FinKart: finkartexpo://join/${result.inviteToken}`,
                   });
               }}
             />

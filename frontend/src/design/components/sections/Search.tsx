@@ -18,13 +18,14 @@ export default function Search() {
   const [sort, setSort] = useState<Sort>('new')
 
   const rows = useMemo(() => {
+    if(from && to && from > to)return []
     const s = q.trim().toLowerCase()
     const r = txs.filter((t) => {
       if (type !== 'all' && t.type !== type) return false
       if (s && !`${t.title} ${t.category} ${t.person ?? ''} ${t.amount}`.toLowerCase().includes(s)) return false
       const d = new Date(t.date)
-      if (from && d < new Date(`${from}T00:00`)) return false
-      if (to && d > new Date(`${to}T23:59:59`)) return false
+      if (from && t.date.slice(0,10) < from) return false
+      if (to && t.date.slice(0,10) > to) return false
       return true
     })
     const by: Record<Sort, (a: (typeof r)[0], b: (typeof r)[0]) => number> = {
@@ -42,9 +43,9 @@ export default function Search() {
       <Hero eyebrow="Find any transaction by name, category, person or amount" title="Search" showMonth={false} className="!pb-24 md:!pb-28">
         <label className="mt-8 flex h-16 items-center gap-3 rounded-full bg-white px-6 text-[#0f0d0c] shadow-2xl shadow-black/20">
           <SearchIcon className="size-5 text-[#8b847f]" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “groceries”, “Maya” or “59.99”" className="h-full flex-1 bg-transparent text-lg outline-none placeholder:text-[#8b847f]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “groceries”, “Maya” or “59.99”" className="h-full min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-[#8b847f]" />
         </label>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="search-filters mt-4 flex flex-wrap items-end gap-3">
           <select aria-label="Type" className={glassInput} value={type} onChange={(e) => setType(e.target.value as 'all' | TxType)}>
             {TYPE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -52,15 +53,17 @@ export default function Search() {
               </option>
             ))}
           </select>
-          <input type="date" aria-label="From date" className={glassInput} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <input type="date" aria-label="To date" className={glassInput} value={to} onChange={(e) => setTo(e.target.value)} />
           <select aria-label="Sort" className={glassInput} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             <option value="new">Newest first</option>
             <option value="old">Oldest first</option>
             <option value="high">Amount: high to low</option>
             <option value="low">Amount: low to high</option>
           </select>
+          <label className="search-date"><span>Start date</span><input type="date" aria-label="Start date" className={glassInput} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="search-date"><span>End date</span><input type="date" aria-label="End date" className={glassInput} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+
         </div>
+        {from && to && from > to && <p role="alert" className="mt-3 text-sm text-white">Start date must be on or before end date.</p>}
       </Hero>
       <Overlap>
         <Card>

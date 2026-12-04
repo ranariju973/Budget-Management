@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "FinKart Preview",
+    "name": "FinKart",
     "slug": "finkart",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,14 +11,13 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#e2efff",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.budget.app.expo",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false
     },
     "web": {

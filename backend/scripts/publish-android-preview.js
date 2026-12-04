@@ -88,7 +88,7 @@ async function main() {
   const objectPath = `${sha256}/FinKart-Preview.apk`;
   await uploadPreview(objectPath, bytes);
   const { data } = client.storage.from(bucket).getPublicUrl(objectPath, {
-    download: 'FinKart-Preview.apk',
+    download: 'FinKart.apk',
   });
   await verifyPublicApk(data.publicUrl, bytes.length, sha256);
   const manifestUrl = await publishReleaseManifest(client, {

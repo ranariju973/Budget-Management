@@ -41,13 +41,14 @@ export default function Auth() {
         verifier,
       });
       await SecureStore.deleteItemAsync("oauth_verifier");
+      await AsyncStorage.setItem('authNotice', JSON.stringify({id:Crypto.randomUUID(),kind:'success',title:'Signed in successfully'}));
       await signIn(data.token);
       const invite = await AsyncStorage.getItem("pendingInvite");
       await AsyncStorage.removeItem("pendingInvite");
       if (invite) router.replace({ pathname: "/join/[token]", params: { token: invite } });
       else router.replace("/");
     })()
-      .catch((e) => setError(e.message))
+      .catch(async (e) => { await AsyncStorage.setItem('authNotice',JSON.stringify({id:Crypto.randomUUID(),kind:'error',title:e.message}));router.replace('/auth'); })
       .finally(() => setBusy(false));
   }, [code, signIn]);
   const submit = async () => {
@@ -60,6 +61,7 @@ export default function Auth() {
         "POST",
         { name, email, password },
       );
+      await AsyncStorage.setItem('authNotice', JSON.stringify({id:Crypto.randomUUID(),kind:'success',title:'Signed in successfully'}));
       await signIn(data.token);
       router.replace("/");
     } catch (e: any) {

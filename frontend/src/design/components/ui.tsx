@@ -1,3 +1,4 @@
+import logoMark from '../assets/finkart-mark.svg'
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { ArrowDownRight, ArrowUpRight, X, type LucideIcon } from 'lucide-react'
@@ -8,12 +9,7 @@ const WaveSurface = lazy(() => import('./waves').then(module => ({ default: modu
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 export function Logo({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="currentColor" aria-hidden>
-      <path d="M3 27 14.5 5h6L9 27z" />
-      <path d="M15.5 27 22 14.5h6L21.5 27z" opacity=".55" />
-    </svg>
-  )
+  return <img src={logoMark} alt="FinKart" className={cx('object-contain', className)} />
 }
 
 export function Money({

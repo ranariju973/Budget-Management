@@ -1,3 +1,4 @@
+import { todayIndia } from '../services/financeService'
 import {
   ShoppingCart,
   Shirt,
@@ -134,11 +135,12 @@ export function monthTotals(txs: Tx[], key: string) {
 export function dailySeries(txs: Tx[], key: string, type: TxType, cutToday = false) {
   const [y, m] = key.split('-').map(Number)
   let days = daysInMonth(key)
-  if (cutToday && key === monthKey(new Date())) days = new Date().getDate()
+  if (cutToday && key === todayIndia().slice(0,7)) days = Number(todayIndia().slice(8))
   const vals = Array(days).fill(0)
   for (const t of txs)
-    if (t.type === type && monthKey(t.date) === key) vals[new Date(t.date).getDate() - 1] += t.amount
+    if (t.type === type && monthKey(t.date) === key) vals[Number(t.date.slice(8,10)) - 1] += t.amount
   return vals.map((value, i) => ({
+    date: `${key}-${String(i+1).padStart(2,'0')}`,
     label: String(i + 1),
     value,
     tip: new Date(y, m - 1, i + 1).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),

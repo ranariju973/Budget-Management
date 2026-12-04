@@ -1,6 +1,8 @@
+import { logoMark } from '../../assets/brand';
+import { useApp } from '../lib/state';
 import React from "react";
 import { ImageBackground, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Svg, { SvgXml, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 export default function Hero({
   title,
@@ -11,9 +13,10 @@ export default function Hero({
   subtitle?: string;
   artwork?: boolean;
 }) {
+  const { dark } = useApp();
   const copy = (
     <View style={styles.copy}>
-      <Text style={styles.brand}>FinKart</Text>
+      <View style={{flexDirection:"row",alignItems:"center",gap:8}}><SvgXml xml={logoMark} width={40} height={40} /><Text style={styles.brand}>FinKart</Text></View>
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
@@ -38,10 +41,10 @@ export default function Hero({
             accessible={false}
           >
             <Defs>
-              <LinearGradient id="ember" x1="0%" y1="0%" x2="100%" y2="100%">
+              <LinearGradient id="ember" x1="0%" y1="0%" x2="0%" y2="100%">
                 <Stop stopColor="#5a0000" />
                 <Stop offset=".55" stopColor="#a10e03" />
-                <Stop offset="1" stopColor="#ee7a2f" />
+                <Stop offset=".78" stopColor="#ee7a2f" /><Stop offset="1" stopColor={dark ? "#191411" : "#efedeb"} />
               </LinearGradient>
             </Defs>
             <Rect width="100%" height="100%" fill="url(#ember)" />

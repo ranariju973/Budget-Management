@@ -1,4 +1,4 @@
-import { nativeAvailable } from './services/nativeBridge';
+import { nativeRequest, nativeAvailable } from './services/nativeBridge';
 import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useToaster, toast } from 'react-hot-toast';
@@ -20,8 +20,20 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 
 function AppNotifications() {
+  useEffect(()=>{
+    const receive=event=>{
+      const notice=event.detail;
+      if(!notice?.id || typeof notice.title!=='string')return;
+      const key='auth-notice:'+notice.id;
+      if(!sessionStorage.getItem(key)) {sessionStorage.setItem(key,'1');(notice.kind==='error'?toast.error:toast.success)(notice.title,{id:key});}
+      nativeRequest('/native/notice-consumed','POST',{id:notice.id}).catch(()=>{});
+    };
+    if(nativeAvailable()) nativeRequest('/native/notice').then(detail=>receive({detail})).catch(()=>{});
+    window.addEventListener('finkart-auth-notice',receive);
+    return()=>window.removeEventListener('finkart-auth-notice',receive);
+  },[]);
   const { toasts, handlers } = useToaster({ duration: 4500 });
-  return <div className="status-toast-host" onMouseEnter={handlers.startPause} onMouseLeave={handlers.endPause}>
+  return <div className="status-toast-host" onMouseEnter={handlers.startPause} onMouseLeave={handlers.endPause} onFocus={handlers.startPause} onBlur={handlers.endPause}>
     <StatusToaster showControls={false} accent="#f97316" variant="tinted" max={3}
       theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'}
       toasts={toasts.filter(t => t.visible).map(t => ({ id: t.id, kind: t.type === 'error' ? 'error' : t.type === 'success' ? 'success' : 'info', title: typeof t.message === 'string' ? t.message : 'FinKart notification', persist: t.type === 'loading' || t.duration === Infinity }))}
@@ -73,7 +85,7 @@ function App() {
     };
   }, []);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <><AppNotifications /><LoadingSpinner /></>;
 
   return (
     <>

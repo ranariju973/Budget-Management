@@ -23,6 +23,12 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
     web.current?.injectJavaScript(`document.documentElement.style.setProperty('--safe-top', '${top}px');document.documentElement.style.setProperty('--safe-bottom', '${bottom}px');true;`);
   }, [top, bottom]);
   useEffect(updateInsets, [updateInsets]);
+  const deliverNotice = useCallback(async () => {
+    updateInsets();
+    const value = await AsyncStorage.getItem('authNotice');
+    if(initialPath && value && JSON.parse(value).kind === 'success') return;
+    if(value) web.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('finkart-auth-notice',{detail:${value.replaceAll('<','\\u003c')}}));true;`);
+  },[updateInsets,initialPath]);
   const source = useMemo(() => {
     const user = session ? { id: session.userId, _id: session.userId, name: session.name, email: session.email } : null;
     const bootstrap = `
@@ -51,7 +57,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
       }
       const stored = await Native.getSession();
       const account: Session | null = stored ? JSON.parse(stored) : null;
-      const publicRequest = method === 'POST' && ['/auth/login', '/auth/signup', '/native/google'].includes(path);
+      const publicRequest = (method === 'POST' && ['/auth/login', '/auth/signup', '/native/google','/native/notice-consumed'].includes(path)) || (method === 'GET' && path === '/native/notice');
       if (locked) throw Object.assign(new Error("Unlock FinKart first."), { status: 423 });
       if (!publicRequest && (!account || account.userId !== owner)) {
         throw Object.assign(new Error('Sign in with the account that created this request.'), { status: 409 });
@@ -60,6 +66,8 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
       let data;
       if (path === '/native/logout') { await logout(); data = {}; }
       else if (path === '/native/share') { await Share.share({ message: String(body?.message || '') }); data = {}; }
+      else if (path === '/native/notice') { const notice = await AsyncStorage.getItem('authNotice'); data = notice && !(initialPath && JSON.parse(notice).kind === 'success') ? JSON.parse(notice) : null; }
+      else if (path === '/native/notice-consumed') { const notice = await AsyncStorage.getItem('authNotice'); if(notice && JSON.parse(notice).id === body?.id) await AsyncStorage.removeItem('authNotice'); data = {}; }
       else if (path === '/native/status') { data = JSON.parse(await Native.status()); }
       else if (path === '/native/resolve') { await Native.resolve(body.id, body.keep, String(body.revision || '0')); data = JSON.parse(await Native.status()); }
       else if (path === '/native/retry') { await Native.retry(); data = JSON.parse(await Native.status()); }
@@ -78,7 +86,8 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
         data = {};
       } else if (['/auth/login','/auth/signup'].includes(path) && method === 'POST') {
         const { token, _id, name, email } = await request(path, undefined, method, body);
-        await signIn(token);
+        await AsyncStorage.setItem('authNotice', JSON.stringify({id:Crypto.randomUUID(),kind:'success',title:path === '/auth/signup' ? 'Account created successfully' : 'Signed in successfully'}));
+        try { await signIn(token); } catch(error) { await AsyncStorage.removeItem('authNotice'); throw error; }
         data = { _id, name, email };
       } else {
         if (!account) throw new Error('Sign in first');
@@ -108,7 +117,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
   if (!ready || locked) return null;
   return <View style={{ flex: 1, paddingLeft: left, paddingRight: right, backgroundColor: '#5a0000' }}>
     {focused && <StatusBar style="light" />}
-    <WebView<object> ref={web} source={source} onMessage={onMessage} onLoadEnd={updateInsets}
+    <WebView<object> ref={web} source={source} onMessage={onMessage} onLoadEnd={deliverNotice}
       originWhitelist={['https://finkart.local', 'about:blank']}
       onShouldStartLoadWithRequest={request => request.url === 'about:blank' || request.url.startsWith('https://finkart.local/')}
       javaScriptCanOpenWindowsAutomatically={false} allowFileAccess={false}

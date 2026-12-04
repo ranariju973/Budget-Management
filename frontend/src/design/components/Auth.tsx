@@ -1,3 +1,5 @@
+import toast from 'react-hot-toast'
+import fullLogo from '../assets/finkart-logo.svg'
 import { useState, type FormEvent } from 'react'
 import Loader from '../../components/common/Loader'
 import { ArrowRight, Eye, EyeOff, Users } from 'lucide-react'
@@ -30,8 +32,7 @@ function Promo({ compact = false, side = 'right' }: { compact?: boolean; side?: 
       </div>
       <div className="relative flex h-full flex-col justify-between p-6 pt-[calc(1.5rem+var(--safe-top))] text-white md:p-10">
         <div className="flex items-center gap-2">
-          <Logo className="size-7" />
-          <span className="text-xl font-semibold tracking-[-0.04em]">FinKart</span>
+          <img src={fullLogo} alt="FinKart" className="w-24 rounded-xl" />
         </div>
         <div>
           <h2 className={cx('text-sheen font-semibold leading-[0.92] tracking-[-0.06em]', compact ? 'text-4xl' : 'text-6xl xl:text-7xl')}>
@@ -104,7 +105,7 @@ function AuthForm({ signup, onAuth, onGoogle, onSwitch }: { signup: boolean; onA
     if (!password) return setError('Enter your password.')
     setError(''); setBusy(true)
     const fallback = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    try { await onAuth({ name: signup ? name.trim() : fallback, email, password }) } catch (e: any) { setError(e.response?.data?.message || e.message) } finally { setBusy(false) }
+    try { await onAuth({ name: signup ? name.trim() : fallback, email, password }) } catch (e: any) { toast.error(e.response?.data?.message || e.message || 'Please try again.') } finally { setBusy(false) }
   }
   return (
     <div className="animate-rise w-full max-w-[400px] [animation-delay:250ms]">

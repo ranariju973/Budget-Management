@@ -10,6 +10,7 @@ export default function Login({ register = false }) {
   return <Auth mode={register ? 'signup' : 'login'} setMode={mode => navigate('/' + mode)}
     onAuth={async ({ name, email, password }) => {
       if (register) await signup(name, email, password); else await login(email, password);
+      if (!nativeAvailable()) toast.success(register ? 'Account created successfully' : 'Signed in successfully');
       const invite = sessionStorage.getItem('pendingInvite');
       navigate(invite ? '/join/' + encodeURIComponent(invite) : '/');
     }}

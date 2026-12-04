@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { categoryTotals, dailySeries, monthLabel, recentMonths, shiftMonth } from '../../data'
 import { useStore } from '../../store'
 import { Bubbles, WaveChart } from '../charts'
@@ -12,8 +13,10 @@ export default function Analytics() {
   const prevMap = Object.fromEntries(categoryTotals(txs, shiftMonth(month, -1)).map((c) => [c.name, c.value]))
   const total = totalsFor(month).expense
   const mon = monthLabel(month, 'short').split(' ')[0]
-  const daily = dailySeries(txs, month, 'expense', true).map((d) => ({ ...d, label: `${mon} ${d.label}` }))
+  const daily = dailySeries(txs, month, 'expense').map((d) => ({ ...d, label: `${mon} ${d.label}` }))
   const series = recentMonths(6).map((m) => ({ m, ...totalsFor(m) }))
+  const [selectedMonth,setSelectedMonth] = useState(month)
+  const selected = series.find(s=>s.m===selectedMonth) || series.at(-1)!
   const maxSeries = Math.max(...series.flatMap((s) => [s.income, s.expense]), 1)
   const maxCmp = Math.max(...cats.map((c) => Math.max(c.value, prevMap[c.name] ?? 0)), 1)
 
@@ -35,12 +38,13 @@ export default function Analytics() {
           </Card>
           <Card className="xl:col-span-5">
             <CardHeader title="Income vs expenses" sub="Last six months" />
+            <div className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-sm" aria-live="polite"><span>{monthLabel(selected.m)}</span><span>Income <Money value={selected.income}/></span><span>Expenses <Money value={selected.expense}/></span></div>
             <div className="flex h-[250px] items-end gap-2 md:gap-4">
               {series.map((s) => (
                 <div key={s.m} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
                   <div className="flex h-full w-full items-end justify-center gap-1">
-                    <div className="w-1/3 max-w-4 rounded-full bg-ink transition-all duration-700" style={{ height: `${(s.income / maxSeries) * 100}%` }} title={`Income ${s.income.toFixed(2)}`} />
-                    <div className="w-1/3 max-w-4 rounded-full bg-gradient-to-t from-ember-800 to-ember-500 transition-all duration-700" style={{ height: `${(s.expense / maxSeries) * 100}%` }} title={`Expenses ${s.expense.toFixed(2)}`} />
+                    <div role="button" tabIndex={0} aria-label={`Income ${monthLabel(s.m)}: ${s.income.toFixed(2)}`} onFocus={()=>setSelectedMonth(s.m)} onPointerDown={()=>setSelectedMonth(s.m)} className="w-1/3 max-w-4 rounded-full bg-ink transition-all duration-700" style={{ height: `${(s.income / maxSeries) * 100}%` }} title={`Income ${s.income.toFixed(2)}`} />
+                    <div role="button" tabIndex={0} aria-label={`Expenses ${monthLabel(s.m)}: ${s.expense.toFixed(2)}`} onFocus={()=>setSelectedMonth(s.m)} onPointerDown={()=>setSelectedMonth(s.m)} className="w-1/3 max-w-4 rounded-full bg-gradient-to-t from-ember-800 to-ember-500 transition-all duration-700" style={{ height: `${(s.expense / maxSeries) * 100}%` }} title={`Expenses ${s.expense.toFixed(2)}`} />
                   </div>
                   <span className={cx('text-xs', s.m === month ? 'font-semibold text-ink' : 'text-muted')}>{monthLabel(s.m, 'short').split(' ')[0]}</span>
                 </div>

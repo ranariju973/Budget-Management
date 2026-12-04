@@ -88,3 +88,9 @@ The Android SQLite queue retains its existing schema; mutation metadata is added
 Validation: `node --test frontend/checks/*.test.mjs`, `npm --prefix frontend run test:finance`, `npm --prefix backend test`, and mobile lint/typecheck/update tests. Use the same signing certificate and versionCode 4 for release 1.0.3.
 
 Release 1.0.4 (versionCode 5) additionally resolves queued create dependencies using the API's `_id` field (with `id` compatibility). It supersedes 1.0.3 without changing the signing key.
+
+### FinKart branding and mobile layout (1.0.5, build 6)
+
+The master logo is `frontend/src/design/assets/finkart-logo.svg`. Run `node mobile/scripts/brand-assets.mjs` to derive the compact vector mark and platform-required PNG icons. Expo's app name is FinKart; package ID and signing key remain unchanged. New APK downloads use the FinKart.apk filename while existing download URLs stay compatible.
+
+Daily charts default to the India calendar day, including zero values; historical months default to their last day. Chart summaries have reserved space above plots. Mobile hero fades apply below the existing md breakpoint. Auth success notices are stored natively, delivered on the destination screen, and acknowledged once by the shared Status Toaster.

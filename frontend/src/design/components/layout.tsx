@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Bell, ChevronLeft, ChevronRight, HandCoins, Handshake, Plus } from 'lucide-react'
 import { monthLabel, pctChange, shiftMonth } from '../data'
 import { useStore } from '../store'
-import { Avatar, Card, Delta, Money, cx } from './ui'
+import { Avatar, Logo, Card, Delta, Money, cx } from './ui'
 
 export function MonthSelector() {
   const { month, setMonth, months } = useStore()
@@ -41,10 +41,10 @@ export function Hero({
   const { user, openQuickAdd, openMenu } = useStore()
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <section className={cx('bg-ember relative overflow-hidden px-5 pb-24 pt-[calc(1.25rem+var(--safe-top))] text-white md:px-9 md:pb-32 md:pt-[calc(1.75rem+var(--safe-top))] lg:rounded-[32px]', className)}>
+    <section className={cx('mobile-gradient-blend bg-ember relative overflow-hidden px-5 pb-24 pt-[calc(1.25rem+var(--safe-top))] text-white md:px-9 md:pb-32 md:pt-[calc(1.75rem+var(--safe-top))] lg:rounded-[32px]', className)}>
       <div className="relative flex items-center justify-between gap-3">
         <button onClick={openMenu} className="flex items-center gap-2 lg:hidden" aria-label="Open menu">
-          <Avatar name={user.name} size="size-10" className="ring-white/30" />
+          <Logo className="size-10" />
         </button>
         <p className="hidden text-sm text-white/70 lg:block">{today}</p>
         <div className="flex items-center gap-2">

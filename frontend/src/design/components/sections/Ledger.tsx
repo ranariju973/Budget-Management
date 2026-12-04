@@ -14,7 +14,7 @@ export default function Ledger({ kind }: { kind: 'income' | 'expense' }) {
   const rows = txs.filter((t) => t.type === kind && monthKey(t.date) === month)
   const cats = categoryTotals(txs, month, kind)
   const prevCats = Object.fromEntries(categoryTotals(txs, shiftMonth(month, -1), kind).map((c) => [c.name, c.value]))
-  const data = dailySeries(txs, month, kind, true)
+  const data = dailySeries(txs, month, kind)
   const axis = data.map((d) => ({ ...d, label: `${monthLabel(month, 'short').split(' ')[0]} ${d.label}` }))
 
   return (

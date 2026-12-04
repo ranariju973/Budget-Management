@@ -1,9 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { categoryMeta, fmt, CURRENCY } from '../data'
 import { cx } from './ui'
 
-type Pt = { label: string; value: number; tip?: string }
+import { todayIndia } from '../../services/financeService'
+
+type Pt = { date?: string; label: string; value: number; tip?: string }
+
+function useSelection(data: Pt[]) {
+  const [day,setDay]=useState(todayIndia);
+  const [selected,setSelected]=useState<string|null>(null);
+  const keys=data.map(d=>d.date||d.label).join('|');
+  useEffect(()=>{setSelected(null)},[keys]);
+  useEffect(()=>{const refresh=()=>setDay(todayIndia());const timer=setInterval(refresh,1000);window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)}},[]);
+  const current=data.findIndex(d=>d.date===day);
+  const fallback=current>=0?current:Math.max(0,data.length-1);
+  const index=data.findIndex(d=>(d.date||d.label)===selected);
+  return [index>=0?index:fallback,(i:number|null)=>setSelected(i===null?null:data[i]?.date||data[i]?.label||null)] as const;
+}
 
 const share = (data: Pt[], i: number) => {
   const total = data.reduce((s, d) => s + d.value, 0)
@@ -48,9 +62,7 @@ function Tip({ value, tip, light, badge }: { value: number; tip?: string; light?
 /** Line + area chart. `tone="light"` is for use on the ember gradient. */
 export function WaveChart({ data, height = 200, tone = 'light', ticks = 6 }: { data: Pt[]; height?: number; tone?: 'light' | 'ember'; ticks?: number }) {
   const [ref, w] = useWidth<HTMLDivElement>()
-  const maxIdx = useMemo(() => data.reduce((m, d, i) => (d.value > data[m].value ? i : m), 0), [data])
-  const [active, setActive] = useState<number | null>(null)
-  const idx = active ?? maxIdx
+  const [idx, setActive] = useSelection(data)
   const max = Math.max(...data.map((d) => d.value), 1)
   const top = 24
   const x = (i: number) => (data.length < 2 ? w / 2 : (i / (data.length - 1)) * w)
@@ -58,14 +70,17 @@ export function WaveChart({ data, height = 200, tone = 'light', ticks = 6 }: { d
   const line = data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.value).toFixed(1)}`).join(' ')
   const light = tone === 'light'
   const stroke = light ? 'rgba(255,255,255,0.9)' : '#e2490d'
-  const gid = light ? 'wave-l' : 'wave-e'
+  const gid = useId().replaceAll(':','')
   const step = Math.max(1, Math.ceil(data.length / ticks))
 
   return (
-    <div>
+    <div className="min-w-0" data-chart="wave">
+      {data[idx] && <div className="mb-5 flex min-h-20 justify-center" data-chart-summary><Tip value={data[idx].value} tip={data[idx].tip} light={light} badge={share(data,idx)} /></div>}
       <div
         ref={ref}
-        className="relative cursor-crosshair"
+        className="relative cursor-crosshair" tabIndex={0} role="group" aria-label="Daily trend chart"
+        onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();setActive(Math.max(0,Math.min(data.length-1,Math.round(((e.clientX-r.left)/r.width)*(data.length-1)))))}}
+        onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();setActive(Math.max(0,Math.min(data.length-1,idx+(e.key==='ArrowRight'?1:-1))))}}}
         style={{ height }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
@@ -88,12 +103,7 @@ export function WaveChart({ data, height = 200, tone = 'light', ticks = 6 }: { d
               <circle cx={x(idx)} cy={y(data[idx].value)} r={7} fill={light ? '#fff' : '#0f0d0c'} fillOpacity={0.25} />
               <circle cx={x(idx)} cy={y(data[idx].value)} r={3.5} fill={light ? '#fff' : '#0f0d0c'} />
             </svg>
-            <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full transition-[left,top] duration-150"
-              style={{ left: Math.max(90, Math.min(w - 90, x(idx))), top: y(data[idx].value) - 16 }}
-            >
-              <Tip value={data[idx].value} tip={data[idx].tip} light={light} badge={share(data, idx)} />
-            </div>
+
           </>
         )}
       </div>
@@ -118,13 +128,13 @@ const short = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0
 
 /** Thin-bar column chart in the style of the reference overview. */
 export function BarsChart({ data, height = 220, labelEvery = 5 }: { data: Pt[]; height?: number; labelEvery?: number }) {
-  const maxIdx = useMemo(() => data.reduce((m, d, i) => (d.value > data[m].value ? i : m), 0), [data])
-  const [active, setActive] = useState<number | null>(null)
-  const idx = active ?? maxIdx
+  const [idx, setActive] = useSelection(data)
   const top = niceMax(Math.max(...data.map((d) => d.value)))
   const ticks = [1, 0.75, 0.5, 0.25]
   return (
-    <div className="flex gap-3">
+    <div className="min-w-0" data-chart="bars">
+      {data[idx] && <div className="mb-5 flex min-h-20 justify-center" data-chart-summary><Tip value={data[idx].value} tip={data[idx].tip} badge={share(data,idx)} /></div>}
+      <div className="flex gap-3">
       <div className="flex flex-col justify-between pb-7 text-[11px] text-muted tabular-nums" style={{ height: height + 28 }}>
         {ticks.map((t) => (
           <span key={t}>{short(top * t)}</span>
@@ -137,7 +147,7 @@ export function BarsChart({ data, height = 220, labelEvery = 5 }: { data: Pt[]; 
             const h = Math.max(3, (d.value / top) * height)
             const near = Math.abs(i - idx)
             return (
-              <div key={i} className="relative flex h-full flex-1 cursor-pointer items-end justify-center" onMouseEnter={() => setActive(i)}>
+              <div key={i} className="relative flex h-full flex-1 cursor-pointer items-end justify-center" onMouseEnter={() => setActive(i)} onPointerDown={() => setActive(i)} tabIndex={0} role="button" aria-label={`${d.tip || d.label}: ${CURRENCY}${fmt(d.value)}`} onFocus={()=>setActive(i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive(i)}}}>
                 <div
                   className={cx('w-[3px] rounded-full transition-all duration-200 sm:w-1', near === 0 ? 'bg-ink' : near === 1 ? 'bg-ink/45' : 'bg-bar')}
                   style={{ height: h }}
@@ -145,11 +155,7 @@ export function BarsChart({ data, height = 220, labelEvery = 5 }: { data: Pt[]; 
                 {i === idx && (
                   <>
                     <span className="absolute size-2.5 rounded-full border-2 border-card bg-ink" style={{ bottom: h - 5 }} />
-                    <div className="pointer-events-none absolute z-10 -translate-y-3" style={{ bottom: h }}>
-                      <div className={cx(i < data.length * 0.2 ? 'translate-x-[30%]' : i > data.length * 0.8 ? '-translate-x-[30%]' : '')}>
-                        <Tip value={d.value} tip={d.tip} badge={share(data, i)} />
-                      </div>
-                    </div>
+
                   </>
                 )}
               </div>
@@ -163,6 +169,7 @@ export function BarsChart({ data, height = 220, labelEvery = 5 }: { data: Pt[]; 
             </span>
           ))}
         </div>
+      </div>
       </div>
     </div>
   )

@@ -388,6 +388,7 @@ test('notification plates render below the Android status bar in both orientatio
   const plate=page.locator('.status-toast-host .ow-plate').first();
   await expect(plate).toContainText('Please review this entry');
   expect((await plate.boundingBox()).y).toBeGreaterThanOrEqual(46);
+  await plate.hover();
   await page.screenshot({path:'/private/tmp/finkart-status-plate.png'});
   await page.setViewportSize({width:844,height:390});
   expect((await plate.boundingBox()).y).toBeGreaterThanOrEqual(46);
@@ -416,4 +417,41 @@ test('native pending entry replaces its optimistic copy during slow offline refr
   await expect(page.getByText('₹887.66',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Waiting for connection'})).toBeVisible();
   await expect(page.getByText('₹875.32',{exact:true})).toHaveCount(0);
+});
+
+test('mobile chart defaults to today and keeps its summary below the heading',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const older=today.slice(0,8)+(today.endsWith('01')?'02':'01');
+ await setup(page,today,[{_id:'peak',title:'Earlier peak',amount:900,category:'Bills',date:older}]);
+ const chart=page.locator('[data-chart="bars"]').first(),summary=chart.locator('[data-chart-summary]');
+ await expect(summary).toContainText('100.00');
+ const heading=page.getByRole('heading',{name:'Spending overview'});
+ expect((await summary.boundingBox()).y).toBeGreaterThan((await heading.boundingBox()).y);
+ const buttons=await page.getByRole('button',{name:/^Add (income|expense)$/}).all();
+ const boxes=await Promise.all(buttons.map(b=>b.boundingBox()));
+ expect(Math.abs((Math.min(...boxes.map(b=>b.x))+Math.max(...boxes.map(b=>b.x+b.width)))/2-195)).toBeLessThan(3);
+ await page.screenshot({path:'/private/tmp/finkart-brand-mobile.png',fullPage:true});
+});
+test('Search date filters are labeled visible and reject reversed ranges',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);
+ await page.getByRole('button',{name:'Search',exact:true}).last().click();
+ const start=page.getByLabel('Start date'),end=page.getByLabel('End date');
+ await expect(start).toBeVisible();await expect(end).toBeVisible();
+ await start.fill('2026-12-20');await end.fill('2026-12-01');
+ await expect(page.getByRole('alert')).toContainText('Start date must be');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'/private/tmp/finkart-search-mobile.png',fullPage:true});
+});
+test('authentication failures and native handoffs use the shared status plates once',async({page})=>{
+ await page.route('**/api/auth/login',r=>r.fulfill({status:401,json:{message:'Incorrect credentials'}}));
+ await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('person@example.test');await page.getByLabel('Password',{exact:true}).fill('testpassword');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.locator('.status-toast-host .ow-plate')).toContainText('Incorrect credentials');
+ await page.evaluate(()=>{for(let i=0;i<2;i++)window.dispatchEvent(new CustomEvent('finkart-auth-notice',{detail:{id:'test-auth-notice',kind:'success',title:'Signed in successfully'}}));});
+ await expect(page.locator('.status-toast-host .ow-plate').filter({hasText:'Signed in successfully'})).toHaveCount(1);
+});
+test('chart shows zero today and rolls its default selection at India midnight',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-04T18:29:55Z')});await setup(page,'2026-12-01');
+ const summary=page.locator('[data-chart="bars"] [data-chart-summary]');await expect(summary).toContainText('0.00');await expect(summary).toContainText('Dec 4, 2026');
+ await page.clock.fastForward(6000);await expect(summary).toContainText('Dec 5, 2026');
 });

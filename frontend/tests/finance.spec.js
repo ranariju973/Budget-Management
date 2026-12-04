@@ -392,3 +392,28 @@ test('notification plates render below the Android status bar in both orientatio
   await page.setViewportSize({width:844,height:390});
   expect((await plate.boundingBox()).y).toBeGreaterThanOrEqual(46);
 });
+
+test('native pending entry replaces its optimistic copy during slow offline refresh', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await setup(page);
+  await page.evaluate(()=>{
+    let entries=[];
+    window.ReactNativeWebView={postMessage:raw=>{
+      const m=JSON.parse(raw);
+      if(m.path==='/native/status') window.finkartReply({id:m.id,data:{online:false,entries}});
+      else if(m.path==='/expenses'&&m.method==='POST'){
+        entries=[{id:m.body.clientEntryId,kind:'expense',payload:m.body,state:'pending'}];
+        window.finkartReply({id:m.id,data:{...m.body,_id:'pending:'+m.body.clientEntryId,pending:true}});
+      }
+      // Leave refresh reads outstanding to reproduce a slow native connection.
+    }};
+  });
+  await page.getByRole('button',{name:'Add expense',exact:true}).click();
+  const form=page.getByRole('dialog');
+  await form.getByLabel('Title',{exact:true}).fill('Native pending expense');
+  await form.getByLabel('Amount').fill('12.34');
+  await form.getByRole('button',{name:'Add expense',exact:true}).click();
+  await expect(page.getByText('₹887.66',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Waiting for connection'})).toBeVisible();
+  await expect(page.getByText('₹875.32',{exact:true})).toHaveCount(0);
+});

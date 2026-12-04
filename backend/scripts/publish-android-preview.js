@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
+const { verifyPublicApk } = require('../utils/downloadApk');
 const { readSignedApk, assertReleaseOrder, readPublishedRelease, publishReleaseManifest } = require('../utils/androidRelease');
 require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
@@ -89,11 +90,7 @@ async function main() {
   const { data } = client.storage.from(bucket).getPublicUrl(objectPath, {
     download: 'FinKart-Preview.apk',
   });
-  const response = await fetch(data.publicUrl, { signal: AbortSignal.timeout(120000) });
-  if (!response.ok) throw new Error(`Public APK verification failed: HTTP ${response.status}`);
-  if (digest(Buffer.from(await response.arrayBuffer())) !== sha256) {
-    throw new Error('Downloaded APK does not match the signed local artifact.');
-  }
+  await verifyPublicApk(data.publicUrl, bytes.length, sha256);
   const manifestUrl = await publishReleaseManifest(client, {
     ...apkInfo, apkUrl: data.publicUrl, sha256, bytes: bytes.length, publishedAt: new Date().toISOString(),
   });

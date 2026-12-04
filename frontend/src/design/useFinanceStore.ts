@@ -141,7 +141,7 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
       window.removeEventListener('finance-synced', read);
     };
   }, [owner]);
-  const pending = useMemo(() => optimistic ? [optimistic, ...pendingTxs.filter(t => t.id !== optimistic.id)] : pendingTxs, [optimistic, pendingTxs]);
+  const pending = useMemo(() => optimistic ? [optimistic, ...pendingTxs.filter(t => t.id !== optimistic.id && t.recordId !== 'pending:' + optimistic.id)] : pendingTxs, [optimistic, pendingTxs]);
   const txs = useMemo(() => {
     const rows = new Map(serverTxs.map(t => [t.id,t]));
     for(const t of pending) {if(t.deleted) rows.delete(t.id); else rows.set(t.id,{...rows.get(t.id),...t});}

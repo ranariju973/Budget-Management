@@ -82,6 +82,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
         data = { _id, name, email };
       } else {
         if (!account) throw new Error('Sign in first');
+        if (method === 'GET' && !JSON.parse(await Native.status()).online) throw new Error('No connection. Showing saved data.');
         const parts = path.split('/');
         if (['PUT','DELETE'].includes(method) && financialPaths['/' + parts[1]] && parts.length === 3) {
           const key = await Native.enqueueMutation(account.userId, financialPaths['/' + parts[1]], method.toLowerCase(), parts[2], JSON.stringify(body || {}));

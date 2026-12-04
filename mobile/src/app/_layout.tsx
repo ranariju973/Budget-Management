@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Platform, View } from "react-native";
+import AppUpdatePrompt from "../components/AppUpdatePrompt";
 import FingerprintGate from "../components/FingerprintGate";
 import Native from "../lib/native";
 import { Stack } from "expo-router";
@@ -15,6 +16,7 @@ function Layout() {
         <Stack screenOptions={{ headerShown: false, animation: "fade_from_bottom" }} />
       </View>
       {locked && <FingerprintGate />}
+      <AppUpdatePrompt />
     </>
   );
 }

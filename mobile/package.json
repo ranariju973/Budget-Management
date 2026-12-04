@@ -7,6 +7,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "eslint-config-expo": "~58.0.4",
     "expo": "~58.0.23",
+    "expo-application": "~58.1.2",
     "expo-auth-session": "~58.0.17",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.15",
@@ -44,7 +45,8 @@
     "bundle:design": "node scripts/bundle-design.mjs",
     "prestart": "npm run bundle:design",
     "preandroid": "npm run bundle:design",
-    "prebuild:android": "npm run bundle:design"
+    "prebuild:android": "npm run bundle:design",
+    "test:updates": "node --test tests/appUpdates.test.cjs tests/updatePrompt.test.cjs"
   },
   "private": true
 }

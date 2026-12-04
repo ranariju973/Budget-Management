@@ -62,6 +62,14 @@ node backend/scripts/publish-android-preview.js mobile/android/app/build/outputs
 
 The publisher uploads to an immutable SHA-256 path, downloads the public object to verify its hash, then updates the Vercel download redirect. Deploy the updated `frontend/vercel.json` to activate it. No backend credentials are written to the redirect or APK. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
 
+## Android update popup
+
+Install FinKart Preview 1.0.2 (build 3) once to enable update prompts. It checks the public `android-updates/latest.json` Storage object at launch and when returning to the foreground, at most once every 15 minutes. A newer Android build shows the installed and available versions with **Update now** and **Later**. Later dismisses that release for the current app session. Offline or invalid responses do not interrupt the app, and the popup stays hidden while fingerprint unlock is required.
+
+For each new release, increment `expo.version` and `expo.android.versionCode` in `mobile/app.json`, rebuild the APK, and run the publisher above. Set `ANDROID_HOME` to your SDK if it is outside its standard location. The publisher reads the actual APK version and verifies its signature before uploading. It rejects downgrades, signing-key changes, and different APKs that reuse a build number. After the uploaded APK's public hash is verified, it publishes the small version manifest. Installed apps can then detect the release without a website deployment. Deploy `frontend/vercel.json` separately to update the website's download redirect.
+
+The version manifest contains only public release information; no financial records, account data, or service keys. Only the backend publisher writes it. Update now opens the verified public APK download, and Android handles installation confirmation.
+
 ## Physical phone checks
 
 - From another app, trigger the popup, save all three kinds, and check that the previous app is still visible. Verify a repeated shake opens only one popup.

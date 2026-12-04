@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Loader from "../components/Loader";
+import SharedDesign from "../components/SharedDesign";
 import React, { useState, useEffect, useRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Crypto from "expo-crypto";
@@ -90,6 +91,7 @@ export default function Auth() {
       setError(e.message);
     }
   };
+  if (!code) return <SharedDesign initialPath="/login" />;
   return (
     <Screen
       artwork title="Modern tools for modern budgets"

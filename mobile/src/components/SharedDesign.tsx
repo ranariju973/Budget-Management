@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
@@ -18,18 +18,23 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
   const web = useRef<WebView<object>>(null);
   const { top, bottom, left, right } = useSafeAreaInsets();
   const focused = useIsFocused();
+  const [initialInsets] = useState(() => ({ top, bottom }));
+  const updateInsets = useCallback(() => {
+    web.current?.injectJavaScript(`document.documentElement.style.setProperty('--safe-top', '${top}px');document.documentElement.style.setProperty('--safe-bottom', '${bottom}px');true;`);
+  }, [top, bottom]);
+  useEffect(updateInsets, [updateInsets]);
   const source = useMemo(() => {
     const user = session ? { id: session.userId, _id: session.userId, name: session.name, email: session.email } : null;
     const bootstrap = `
-      document.documentElement.style.setProperty('--safe-top', '${top}px');
-      document.documentElement.style.setProperty('--safe-bottom', '${bottom}px');
+      document.documentElement.style.setProperty('--safe-top', '${initialInsets.top}px');
+      document.documentElement.style.setProperty('--safe-bottom', '${initialInsets.bottom}px');
       const session = ${JSON.stringify(user).replaceAll('<', '\\u003c')};
       if(session) { localStorage.setItem('token', 'native.'+btoa(JSON.stringify({id:session.id,exp:4102444800}))+'.native'); localStorage.setItem('finkart:user:'+session.id, JSON.stringify(session)); }
       else localStorage.removeItem('token');
       if (!location.hash && ${JSON.stringify(Boolean(initialPath))}) history.replaceState(null, '', '#' + ${JSON.stringify(initialPath || '').replaceAll('<', '\\u003c')});
     `;
     return { html: html.replace('__FINKART_BOOTSTRAP__', () => bootstrap), baseUrl: 'https://finkart.local/' };
-  }, [initialPath, session, top, bottom]);
+  }, [initialPath, session, initialInsets]);
   useEffect(() => { web.current?.injectJavaScript("window.dispatchEvent(new Event('finance-synced'));true;"); }, [revision]);
   async function onMessage(event: WebViewMessageEvent) {
     let id: string | undefined;
@@ -97,7 +102,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
   if (!ready || locked) return null;
   return <View style={{ flex: 1, paddingLeft: left, paddingRight: right, backgroundColor: '#5a0000' }}>
     {focused && <StatusBar style="light" />}
-    <WebView<object> ref={web} source={source} onMessage={onMessage}
+    <WebView<object> ref={web} source={source} onMessage={onMessage} onLoadEnd={updateInsets}
       originWhitelist={['https://finkart.local', 'about:blank']}
       onShouldStartLoadWithRequest={request => request.url === 'about:blank' || request.url.startsWith('https://finkart.local/')}
       javaScriptCanOpenWindowsAutomatically={false} allowFileAccess={false}

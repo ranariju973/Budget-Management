@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
+const { readSignedApk, assertReleaseOrder, readPublishedRelease, publishReleaseManifest } = require('../utils/androidRelease');
 require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
 
 const root = path.resolve(__dirname, '../..');
@@ -60,9 +61,12 @@ async function main() {
   }
   if (bytes.length > previewLimit) throw new Error('Preview exceeds the 45 MiB APK limit.');
   const sha256 = digest(bytes);
+  const apkInfo = await readSignedApk(apkPath);
   const client = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const previous = await readPublishedRelease(client);
+  assertReleaseOrder(previous, { ...apkInfo, sha256 });
   const existing = await client.storage.getBucket(bucket);
   if (existing.error) {
     if (String(existing.error.statusCode) !== '404') throw existing.error;
@@ -90,6 +94,9 @@ async function main() {
   if (digest(Buffer.from(await response.arrayBuffer())) !== sha256) {
     throw new Error('Downloaded APK does not match the signed local artifact.');
   }
+  const manifestUrl = await publishReleaseManifest(client, {
+    ...apkInfo, apkUrl: data.publicUrl, sha256, bytes: bytes.length, publishedAt: new Date().toISOString(),
+  });
   const configPath = path.join(root, 'frontend/vercel.json');
   const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
   config.redirects = [
@@ -97,8 +104,8 @@ async function main() {
     { source: '/FinKart-Preview.apk', destination: data.publicUrl, permanent: false },
   ];
   await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
-  console.log(JSON.stringify({ url: data.publicUrl, sha256, bytes: bytes.length }, null, 2));
-  console.log('Verified download and updated frontend/vercel.json. Deploy the website to activate the redirect.');
+  console.log(JSON.stringify({ url: data.publicUrl, manifestUrl, version: apkInfo.versionName, versionCode: apkInfo.versionCode, sha256, bytes: bytes.length }, null, 2));
+  console.log('Verified the APK and published its update metadata. Apps can detect this release immediately. Deploy the website to activate the download redirect.');
 }
 
 main().catch((error) => {

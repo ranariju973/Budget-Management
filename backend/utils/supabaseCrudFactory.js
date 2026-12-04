@@ -71,8 +71,25 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
   /**
    * PUT update a record by ID.
    */
+  const queuedMutation = async (req, res, method) => {
+    if (!req.body?.operationId) return false;
+    if (!UUID.test(req.params.id) || !UUID.test(req.body.operationId) || !Number.isSafeInteger(req.body.baseRevision)) {
+      res.status(400).json({ message: 'A valid operation ID and base revision are required' }); return true;
+    }
+    const { supabaseAdmin } = require('../config/supabase');
+    const payload = method === 'put' ? validateEntry(kind, req.body, true) : {};
+    const { data, error } = await supabaseAdmin.rpc('mutate_financial_entry', {
+      p_user: req.user.id, p_kind: kind, p_id: req.params.id, p_operation: req.body.operationId,
+      p_revision: req.body.baseRevision, p_method: method, p_payload: payload,
+    });
+    if (error) throw error;
+    if (data.conflict) res.status(409).json({ message: 'This entry changed in the cloud. Review your saved change.', current: mapToApi(data.current, fieldMap) });
+    else res.json(method === 'delete' ? data : mapToApi(data, fieldMap));
+    return true;
+  };
   const update = async (req, res) => {
     try {
+      if (await queuedMutation(req, res, 'put')) return;
       const { supabaseAdmin } = require('../config/supabase');
 
       if (!UUID.test(req.params.id)) return res.status(400).json({ message: 'Invalid record ID' });
@@ -114,6 +131,7 @@ const createSupabaseCRUD = (tableName, resourceName, { fields, requiredFields, f
    */
   const remove = async (req, res) => {
     try {
+      if (await queuedMutation(req, res, 'delete')) return;
       const { supabaseAdmin } = require('../config/supabase');
 
       const { data, error } = await supabaseAdmin

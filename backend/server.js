@@ -99,7 +99,7 @@ app.use('/api/split-groups', require('./routes/splitGroupRoutes'));
 
 // Health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+  res.json({ status: 'OK', capabilities: ['offline-mutations-v1'], timestamp: new Date().toISOString() });
 });
 
 // 404 handler for unknown routes

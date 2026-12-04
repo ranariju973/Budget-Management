@@ -73,6 +73,18 @@ for (const preview of [false, true]) test(`manual finance on ${preview ? 'email 
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261202210854_monthly_finance_rollups.sql'), 'utf8'));
     const totals = (await db.query("SELECT income, expense, borrowed, lent, outstanding_lent FROM manual_monthly_totals WHERE user_id=$1 AND month_start='2026-11-01'", [user])).rows[0];
     assert.deepEqual(Object.values(totals).map(Number), [125.25, 27.5, 15, 20, 20]);
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261204012552_offline_mutations.sql'), 'utf8'));
+    const syncRecord = await create(user, 'expense', {title:'Sync test',amount:10,date:'2026-11-01'}, randomUUID());
+    const mutation = async (uid, id, op, rev, method, payload) => (await db.query('SELECT mutate_financial_entry($1,$2,$3,$4,$5,$6,$7) AS r', [uid,'expense',id,op,rev,method,payload])).rows[0].r;
+    const operation = randomUUID();
+    const changed = await mutation(user, syncRecord.id, operation, 1, 'put', {amount:30});
+    assert.equal(Number(changed.amount),30);
+    assert.deepEqual(await mutation(user,syncRecord.id,operation,1,'put',{amount:30}),changed);
+    assert.equal((await mutation(user,syncRecord.id,randomUUID(),1,'put',{amount:31})).conflict,true);
+    assert.equal((await mutation(other,syncRecord.id,randomUUID(),changed.revision,'delete',{})).current,null);
+    const deletion=randomUUID();
+    assert.equal((await mutation(user,syncRecord.id,deletion,changed.revision,'delete',{})).deleted,true);
+    assert.equal((await mutation(user,syncRecord.id,deletion,changed.revision,'delete',{})).deleted,true);
     await db.exec('SET ROLE authenticated');
     await assert.rejects(db.query('SELECT * FROM manual_monthly_totals'), /permission denied/);
     await db.exec('RESET ROLE');

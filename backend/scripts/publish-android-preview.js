@@ -1,4 +1,4 @@
-// Publish the verified APK, then update the website's stable download redirect.
+// Publish the verified APK and the feed used by app updates and website downloads.
 // Run from any directory: node backend/scripts/publish-android-preview.js [apk-path]
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -97,15 +97,8 @@ async function main() {
   const manifestUrl = await publishReleaseManifest(client, {
     ...apkInfo, apkUrl: data.publicUrl, sha256, bytes: bytes.length, publishedAt: new Date().toISOString(),
   });
-  const configPath = path.join(root, 'frontend/vercel.json');
-  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
-  config.redirects = [
-    ...(config.redirects || []).filter((item) => item.source !== '/FinKart-Preview.apk'),
-    { source: '/FinKart-Preview.apk', destination: data.publicUrl, permanent: false },
-  ];
-  await fs.writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
   console.log(JSON.stringify({ url: data.publicUrl, manifestUrl, version: apkInfo.versionName, versionCode: apkInfo.versionCode, sha256, bytes: bytes.length }, null, 2));
-  console.log('Verified the APK and published its update metadata. Apps can detect this release immediately. Deploy the website to activate the download redirect.');
+  console.log('Verified the APK and published its update metadata. App update prompts and website downloads now use this release.');
 }
 
 main().catch((error) => {

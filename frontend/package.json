@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:finance": "playwright test"
+    "test:finance": "playwright test",
+    "test:download": "node --test checks/android-download.test.mjs"
   },
   "keywords": [],
   "author": "",

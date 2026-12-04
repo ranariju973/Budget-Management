@@ -34,7 +34,7 @@ For browser tests, set `PLAYWRIGHT_CHROME_PATH` to the installed Chrome executab
 
 The signed ARM64 test APK is available locally at `artifacts/FinKart-Preview.apk`. Its package signature was verified. Automated backend, browser, Expo lint/typecheck and gesture checks passed. Physical-phone overlay, sensor, permissions and background-sync checks remain pending.
 
-The website's `/FinKart-Preview.apk` download uses the redirect in `frontend/vercel.json` to a versioned object in the public `android-previews` Supabase Storage bucket. Only release binaries belong in this bucket. Financial records remain separate, and client uploads are not granted. The APK is not committed to Git, so a local copy in `frontend/public/` alone does not publish it through a Git-based Vercel deployment.
+The website's `/FinKart-Preview.apk` download is routed to `frontend/api/android-download.js`, which reads the same public version feed as the app and redirects to the verified APK in the public `android-previews` Supabase Storage bucket. Only release binaries belong in this bucket. Financial records remain separate, and client uploads are not granted. The APK is not committed to Git, so a local copy in `frontend/public/` alone does not publish it through a Git-based Vercel deployment.
 
 ## Install the Android preview
 
@@ -60,13 +60,13 @@ The APK is written to `mobile/android/app/build/outputs/apk/release/app-release.
 node backend/scripts/publish-android-preview.js mobile/android/app/build/outputs/apk/release/app-release.apk
 ```
 
-The publisher uploads to an immutable SHA-256 path, downloads the public object to verify its hash, then updates the Vercel download redirect. Deploy the updated `frontend/vercel.json` to activate it. No backend credentials are written to the redirect or APK. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
+The publisher uploads to an immutable SHA-256 path, downloads the public object to verify its hash, then updates the public release feed. Once the download handler is deployed, new releases become available to app update checks and website downloads together; a separate website deployment is not needed for each APK. No backend credentials are written to the public feed or APK. For a cloud preview use the `preview` build profile in `mobile/eas.json`. The native overlay requires a development build or standalone APK.
 
 ## Android update popup
 
 Install FinKart Preview 1.0.2 (build 3) once to enable update prompts. It checks the public `android-updates/latest.json` Storage object at launch and when returning to the foreground, at most once every 15 minutes. A newer Android build shows the installed and available versions with **Update now** and **Later**. Later dismisses that release for the current app session. Offline or invalid responses do not interrupt the app, and the popup stays hidden while fingerprint unlock is required.
 
-For each new release, increment `expo.version` and `expo.android.versionCode` in `mobile/app.json`, rebuild the APK, and run the publisher above. Set `ANDROID_HOME` to your SDK if it is outside its standard location. The publisher reads the actual APK version and verifies its signature before uploading. It rejects downgrades, signing-key changes, and different APKs that reuse a build number. After the uploaded APK's public hash is verified, it publishes the small version manifest. Installed apps can then detect the release without a website deployment. Deploy `frontend/vercel.json` separately to update the website's download redirect.
+For each new release, increment `expo.version` and `expo.android.versionCode` in `mobile/app.json`, rebuild the APK, and run the publisher above. Set `ANDROID_HOME` to your SDK if it is outside its standard location. The publisher reads the actual APK version and verifies its signature before uploading. It rejects downgrades, signing-key changes, and different APKs that reuse a build number. After the uploaded APK's public hash is verified, it publishes the small version manifest. Installed apps and the website download handler can then detect the release without a separate website deployment.
 
 The version manifest contains only public release information; no financial records, account data, or service keys. Only the backend publisher writes it. Update now opens the verified public APK download, and Android handles installation confirmation.
 

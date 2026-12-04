@@ -4,17 +4,15 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/FinKart-Preview.apk",
+      "destination": "/api/android-download"
+    },
+    {
+      "source": "/:path((?!api/).*)",
       "destination": "/index.html"
     }
   ],
-  "redirects": [
-    {
-      "source": "/FinKart-Preview.apk",
-      "destination": "https://bffxvyxlvfwoimnvautg.supabase.co/storage/v1/object/public/android-previews/9f9b03642dc4cc93c57600a64a6a84167d939c98991459282c11a0d51dc8f3bc/FinKart-Preview.apk?download=FinKart-Preview.apk",
-      "permanent": false
-    }
-  ],
+  "redirects": [],
   "headers": [
     {
       "source": "/(.*)",
@@ -30,6 +28,15 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/FinKart-Preview.apk",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
         }
       ]
     }

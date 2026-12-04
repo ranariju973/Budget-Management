@@ -2,7 +2,7 @@
   "expo": {
     "name": "FinKart Preview",
     "slug": "finkart",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,7 +18,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.budget.app.expo",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false
     },
     "web": {

@@ -24,7 +24,7 @@ public class SyncWorker extends Worker {
         if(isStopped() || current==null || !user.equals(current.optString("userId")) || !token.equals(current.optString("token")))return Result.success();
         JSONObject entry=entries.getJSONObject(i), payload=new JSONObject(entry.getJSONObject("payload").toString());
         String method=payload.optString("__method","post"), target=payload.optString("__target","");
-        if(target.startsWith("pending:")) {JSONObject dependency=db.dependency(user,target);if(dependency==null)return Result.retry();target=dependency.getString("id");payload.put("baseRevision",dependency.getLong("revision"));}
+        if(target.startsWith("pending:")) {JSONObject dependency=db.dependency(user,target);if(dependency==null)return Result.retry();target=dependency.optString("_id",dependency.optString("id"));payload.put("baseRevision",dependency.getLong("revision"));}
         if(payload.has("__after")){JSONObject prior=db.dependency(user,payload.getString("__after"));if(prior==null)continue;payload.put("baseRevision",prior.getLong("revision"));}
         payload.remove("__after");payload.remove("__base");payload.remove("__method");payload.remove("__target");payload.remove("__result");
         HttpURLConnection conn=(HttpURLConnection)new URL(base+Outbox.path(entry.getString("kind"))+(target.isEmpty()?"":"/"+target)).openConnection();

@@ -86,3 +86,5 @@ Queued updates and deletes carry `operationId` and `baseRevision`. The server at
 The Android SQLite queue retains its existing schema; mutation metadata is added inside its JSON payload, so no destructive migration or reinstall is needed. Unsent creates can be edited/cancelled locally. Changes queued during uploads depend on the preceding operation's confirmed revision. Routine upload status appears in the header cloud control; notifications use the supplied status plates with native safe-area spacing.
 
 Validation: `node --test frontend/checks/*.test.mjs`, `npm --prefix frontend run test:finance`, `npm --prefix backend test`, and mobile lint/typecheck/update tests. Use the same signing certificate and versionCode 4 for release 1.0.3.
+
+Release 1.0.4 (versionCode 5) additionally resolves queued create dependencies using the API's `_id` field (with `id` compatibility). It supersedes 1.0.3 without changing the signing key.

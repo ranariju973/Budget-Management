@@ -83,7 +83,10 @@ test('offline expense is durable and cannot sync as a different user', async ({ 
   await dialog.getByLabel('Title').fill('Offline lunch');
   await dialog.getByLabel('Amount').fill('123.45');
   await dialog.getByRole('button', { name: 'Add expense' }).click();
-  await expect(page.getByText('1 pending or rejected entries', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Waiting for connection' })).toBeVisible();
+  await page.getByRole('button', { name: 'Waiting for connection' }).click();
+  await expect(page.getByText('1 changes saved on this device.', { exact:false })).toBeVisible();
+  await page.getByRole('button', { name:'Close sync details' }).click();
   const entries = await page.evaluate(id => JSON.parse(localStorage.getItem(`finkart:v2:${id}:queue`)), user);
   expect(entries).toHaveLength(1);
   expect(entries[0].owner).toBe(user);
@@ -352,4 +355,40 @@ test('shared group and account dialogs use the ember wave and cancel safely', as
   await expect(page.getByRole('dialog').getByLabel('Group name')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+ test('cloud details and notification plates respect the phone safe area', async ({page,context}) => {
+  await page.setViewportSize({width:390,height:844});
+  await setup(page);
+  await page.evaluate(()=>document.documentElement.style.setProperty('--safe-top','34px'));
+  await context.setOffline(true);
+  const cloud=page.getByRole('button',{name:'Waiting for connection'});
+  await expect(cloud).toBeVisible();
+  expect((await cloud.boundingBox()).y).toBeGreaterThan(34);
+  await cloud.click();
+  const details=page.getByRole('dialog',{name:'Cloud sync details'});
+  await expect(details).toBeVisible();
+  expect((await details.boundingBox()).y).toBeGreaterThan(34);
+  await page.screenshot({path:'/private/tmp/finkart-cloud-sync.png'});
+  await page.getByRole('button',{name:'Close sync details'}).click();
+  await page.evaluate(()=>{ const button=document.querySelector('button'); button?.dispatchEvent(new Event('offline')); });
+ });
+
+test('notification plates render below the Android status bar in both orientations', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:390,height:844});
+  await setup(page);
+  await page.evaluate(()=>document.documentElement.style.setProperty('--safe-top','34px'));
+  await page.route('**/api/expenses', route=>route.request().method()==='POST'?route.fulfill({status:400,json:{message:'Please review this entry'}}):route.fallback());
+  await page.getByRole('button',{name:'Add expense',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Title',{exact:true}).fill('Notification test');
+  await dialog.getByLabel('Amount').fill('10');
+  await dialog.getByRole('button',{name:'Add expense',exact:true}).click();
+  const plate=page.locator('.status-toast-host .ow-plate').first();
+  await expect(plate).toContainText('Please review this entry');
+  expect((await plate.boundingBox()).y).toBeGreaterThanOrEqual(46);
+  await page.screenshot({path:'/private/tmp/finkart-status-plate.png'});
+  await page.setViewportSize({width:844,height:390});
+  expect((await plate.boundingBox()).y).toBeGreaterThanOrEqual(46);
 });

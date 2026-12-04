@@ -16,10 +16,11 @@ export type QueueEntry = {
     amount: number;
     date: string;
   };
-  state: "pending" | "synced" | "failed";
+  state: "pending" | "synced" | "failed" | "conflict";
   error?: string;
 };
 export type NativeStatus = {
+  syncing?: boolean;
   online: boolean;
   entries: QueueEntry[];
   expired: boolean;
@@ -31,6 +32,8 @@ export default requireNativeModule<{
   getSession(): Promise<string | null>;
   setSession(json: string): Promise<void>;
   logout(): Promise<void>;
+  enqueueMutation(user: string, kind: EntryKind, method: string, target: string, payload: string): Promise<string>;
+  resolve(id: string, keep: boolean, revision: string): Promise<void>;
   enqueue(user: string, kind: EntryKind, payload: string): Promise<string>;
   status(): Promise<string>;
   retry(): Promise<void>;

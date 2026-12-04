@@ -21,6 +21,9 @@ export const CURRENCY = '₹'
 export type TxType = 'income' | 'expense' | 'borrowed' | 'lent'
 export type Tx = {
   id: string
+  revision?: number
+  revisionBase?: Tx
+  deleted?: boolean
   recordId?: string
   type: TxType
   title: string

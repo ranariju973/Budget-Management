@@ -18,7 +18,7 @@ const readTypes = {
 } as const;
 const emptyTotals: MetricTotals = { income: 0, expense: 0, borrowed: 0, lent: 0, remainingBalance: 0 };
 const toTx = (type: Tx['type'], r: any): Tx => ({
-  id: type + ':' + r._id, recordId: r._id, type, amount: Number(r.amount), date: r.date,
+  revision: r.revision, id: type + ':' + r._id, recordId: r._id, type, amount: Number(r.amount), date: r.date,
   title: r.title || r.reason || r.personName, category: r.category || r.title || 'Debt',
   paidDate: r.paidDate, person: r.personName, status: r.isPaid ? 'repaid' : 'pending', due: r.dueDate,
 });
@@ -117,15 +117,17 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
         if (!active) return;
         const next: Tx[] = [];
         for (const entry of entries) {
-          if (entry.state !== 'pending') continue;
-          const type = (Object.keys(kinds) as Tx['type'][]).find(key => nativeAvailable()
-            ? kinds[key] === entry.kind : entry.method === 'post' && paths[key] === entry.url);
+          if (entry.state === 'synced') continue;
           const row = entry.payload ?? entry.data;
-          if (type && row?.clientEntryId) {
-            next.push({ id: row.clientEntryId, type, amount: Number(row.amount), date: row.date,
-              title: row.title || row.reason || row.personName, category: row.category || 'Pending',
-              person: row.personName, status: 'pending' });
-          }
+          const type = entry.kind ? ({ income:'income', expense:'expense', borrow:'borrowed', lend:'lent' } as const)[entry.kind as 'income'] : Object.keys(paths).find(t => entry.url?.startsWith(paths[t as Tx['type']]));
+          if (!type || !row) continue;
+          const method = row.__method || entry.method || 'post';
+          const target = row.__target || entry.url?.split('/').pop();
+          const base = row.__base;
+          const id = method === 'post' ? 'pending:' + row.clientEntryId : target;
+          if (!id) continue;
+          const tx = toTx(type as Tx['type'], { ...base, ...row, _id:id });
+          next.push({...tx, deleted:method === 'delete', revisionBase:base ? toTx(type as Tx['type'],base) : undefined});
         }
         setPendingTxs(next);
       } catch { /* Offline status must not block entry browsing. */ }
@@ -140,18 +142,29 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
     };
   }, [owner]);
   const pending = useMemo(() => optimistic ? [optimistic, ...pendingTxs.filter(t => t.id !== optimistic.id)] : pendingTxs, [optimistic, pendingTxs]);
-  const txs = useMemo(() => [...pending, ...serverTxs], [pending, serverTxs]);
+  const txs = useMemo(() => {
+    const rows = new Map(serverTxs.map(t => [t.id,t]));
+    for(const t of pending) {if(t.deleted) rows.delete(t.id); else rows.set(t.id,{...rows.get(t.id),...t});}
+    return [...rows.values()];
+  }, [pending, serverTxs]);
   const refreshRef = useRef(refresh);
   useEffect(() => { refreshRef.current = refresh }, [refresh]);
   const totalsFor = useCallback((key: string) => {
     const result = { ...(totals[key] ?? emptyTotals) };
-    for (const { date, type, amount } of pending) {
-      if (monthKey(date) !== key) continue;
-      result[type] += amount;
-      result.remainingBalance += type === 'income' ? amount : type === 'expense' || type === 'lent' ? -amount : 0;
+    const adjustments = new Map<string, Tx>();
+    for(const t of pending) adjustments.set(t.id,t);
+    const add = (t:Tx, sign:number) => {
+      if(monthKey(t.date)!==key) return;
+      result[t.type] += sign*t.amount;
+      result.remainingBalance += sign*(t.type === 'income' ? t.amount : t.type === 'expense' || (t.type === 'lent' && t.status !== 'repaid') ? -t.amount : 0);
+    };
+    for(const t of adjustments.values()) {
+      const base = serverTxs.find(r => r.id===t.id) || t.revisionBase;
+      if(base) add(base,-1);
+      if(!t.deleted) add(t,1);
     }
     return result;
-  }, [totals, pending]);
+  }, [totals, pending, serverTxs]);
 
   useEffect(() => {
     refresh();
@@ -196,7 +209,7 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
     let actualId = '';
     const ok = await mutate(async () => {
       for (const old of txs) if (!next.some(t => t.id === old.id) && old.recordId) {
-        await api.delete(paths[old.type] + '/' + old.recordId);
+        await api.delete(paths[old.type] + '/' + old.recordId, {data:{baseRevision:old.revision, __base:{_id:old.recordId, ...old, personName:old.person, reason:old.title}}});
       }
       for (const t of next) {
         const old = txs.find(row => row.id === t.id);
@@ -211,9 +224,10 @@ export default function useFinanceStore(user: { _id?: string; id?: string }, mon
         const { data } = await saveEntry(kinds[t.type], { amount: t.amount, date: t.date.slice(0,10),
           ...(debt ? { personName: t.person, reason: t.title, dueDate: t.due || null } : { title: t.title, category: t.category }),
           clientEntryId: old ? undefined : t.id,
+          ...(old ? {baseRevision:old.revision, __base:{_id:old.recordId,...old,personName:old.person,reason:old.title}} : {}),
         }, old?.recordId);
         if (!old && !data.pending) actualId = t.type + ':' + data._id;
-        if (data.pending) toast.success('Saved on this device. Sync will retry when connected.');
+
       }
     }, !creating);
     if (creating) {

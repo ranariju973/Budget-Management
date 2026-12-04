@@ -40,9 +40,15 @@ class FinKartModule : Module() {
       SessionStore.get(context)?.optString("userId")?.let { Outbox.get(context).clearUser(it) }
     }
     AsyncFunction("enqueue") { user: String, kind: String, payload: String -> Outbox.get(context).enqueue(context, user, kind, payload) }
+    AsyncFunction("enqueueMutation") { user: String, kind: String, method: String, target: String, payload: String -> Outbox.get(context).mutation(context,user,kind,method,target,payload) }
+    AsyncFunction("resolve") { id: String, keep: Boolean, revision: String ->
+      SessionStore.get(context)?.optString("userId")?.let { Outbox.get(context).resolve(it,id,keep,revision) }
+      Outbox.schedule(context)
+    }
     AsyncFunction("status") {
       val user = SessionStore.get(context)?.optString("userId")
       JSONObject().put("entries", if (user == null) org.json.JSONArray() else Outbox.get(context).list(user, false))
+        .put("syncing", Outbox.syncing)
         .put("online", (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).let { manager ->
           manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         })

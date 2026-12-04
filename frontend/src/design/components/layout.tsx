@@ -1,3 +1,4 @@
+import CloudSync from '../../components/finance/CloudSync'
 import { useMemo, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Bell, ChevronLeft, ChevronRight, HandCoins, Handshake, Plus } from 'lucide-react'
 import { monthLabel, pctChange, shiftMonth } from '../data'
@@ -47,6 +48,7 @@ export function Hero({
         </button>
         <p className="hidden text-sm text-white/70 lg:block">{today}</p>
         <div className="flex items-center gap-2">
+          <CloudSync />
           {showMonth && <MonthSelector />}
           <button aria-label="Notifications" className="glass relative hidden size-10 place-items-center rounded-full sm:grid">
             <Bell className="size-[18px]" strokeWidth={1.7} />

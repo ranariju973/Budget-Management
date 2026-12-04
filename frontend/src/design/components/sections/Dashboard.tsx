@@ -32,8 +32,8 @@ export default function Dashboard() {
   const credits = daily?.date === day ? daily.credits : 0
   const debits = daily?.date === day ? daily.debits : 0
   const recent = useMemo(() => {
-    const persisted = preview.data?.results.map(row => txs.find(t => t.recordId === row.record_id && !row.type.endsWith('_repayment')) ?? historyRow(row)) ?? []
-    const add = pending.filter(tx => monthKey(tx.date) === month)
+    const persisted = (preview.data?.results ?? []).filter(row => !pending.some(t => t.recordId === row.record_id && t.deleted)).map(row => txs.find(t => t.recordId === row.record_id && !row.type.endsWith('_repayment')) ?? historyRow(row))
+    const add = pending.filter(tx => !tx.deleted && monthKey(tx.date) === month && !persisted.some(t => t.recordId === tx.recordId))
     return [...add, ...persisted].slice(0, 6)
   }, [preview.data, txs, pending, month])
   const cats = useMemo(() => categoryTotals(txs, month).slice(0, 5), [txs, month])

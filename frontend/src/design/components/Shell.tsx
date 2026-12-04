@@ -4,7 +4,6 @@ import { nativeAvailable, nativeRequest } from '../../services/nativeBridge'
 import useFinanceStore from '../useFinanceStore'
 import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext'
-import OutboxStatus from '../../components/finance/OutboxStatus'
 import Loader from '../../components/common/Loader'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
@@ -132,9 +131,8 @@ export default function Shell({
         <Sidebar onNavigate={go} />
         <main className="pb-[calc(8rem+var(--safe-bottom))] lg:py-3 lg:pb-6 lg:pl-[288px] lg:pr-3">
           <div key={section} className="animate-fade mx-auto max-w-[1440px]">
-            <OutboxStatus />
+
             {live.error && <div role="alert" className="rounded-2xl bg-card p-4 text-debit">{live.error}<button onClick={live.refresh} className="ml-3 underline">Retry</button></div>}
-            {live.saving && <div className="pointer-events-none fixed right-4 top-[calc(1rem+var(--safe-top))] z-50 rounded-full border border-line bg-card px-4 py-2 shadow-md"><Loader variant="dots" label="Saving entry" /></div>}
             {live.busy && <div className="fixed inset-0 z-50 grid place-items-center bg-black/20"><Loader variant="dots" label="Saving" /></div>}
             <Suspense fallback={<div className="grid min-h-64 place-items-center"><Loader variant="skeleton" label="Loading section" /></div>}>{needsPlaceholder ? <Card className="mx-3"><TransactionSkeleton /></Card> : view}</Suspense>
           </div>

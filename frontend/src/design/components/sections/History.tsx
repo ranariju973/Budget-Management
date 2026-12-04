@@ -24,9 +24,11 @@ export default function History() {
   const recordType = { all: '', income: 'income', expense: 'expense', borrowed: 'borrow', lent: 'lend' }[type]
   const { data, pending, error, retry } = useHistoryPage({ page: page + 1, limit: PAGE, from, to, recordType })
   const rows = useMemo(() => {
-    const saved = data?.results.map(historyRow) ?? []
+    const changes = new Map(queued.map(t => [t.type + ':' + t.recordId,t]));
+    const saved = (data?.results.map(historyRow) ?? []).flatMap(t => {const change=changes.get(t.type+':'+t.recordId);return change ? change.deleted ? [] : [{...t,...change}] : [t];})
     if (page !== 0) return saved
     const matching = queued.filter(tx => {
+      if(tx.deleted || saved.some(t => t.recordId === tx.recordId))return false
       const date = tx.date.slice(0, 10)
       return (type === 'all' || tx.type === type) && (!from || date >= from) && (!to || date <= to)
     })

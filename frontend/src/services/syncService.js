@@ -30,7 +30,7 @@ export const canQueue = (config) =>
   !!config.owner &&
   ((/^\/(income-entries|expenses|borrows|lends)$/.test(config.url) &&
     config.method === "post") ||
-    (/^\/(income-entries|expenses|borrows|lends)\/[\da-f-]{36}$/.test(
+    (/^\/(income-entries|expenses|borrows|lends)\/(?:pending:)?[\da-f-]{36}$/.test(
       config.url,
     ) &&
       ["put", "delete"].includes(config.method)));
@@ -50,6 +50,10 @@ export function prepareFinancialRequest(config) {
     };
   }
   config.queueId ||= crypto.randomUUID();
+  if (['put','delete'].includes(config.method) && canQueue(config)) {
+    const data = typeof config.data === 'string' ? JSON.parse(config.data) : config.data || {};
+    config.data = Number.isSafeInteger(data.baseRevision) ? { ...data, operationId: data.operationId || config.queueId } : data;
+  }
   return config;
 }
 export const addToOfflineQueue = (config) => {
@@ -59,6 +63,18 @@ export const addToOfflineQueue = (config) => {
     );
   const key = queueKey(config.owner),
     queue = read(key, []);
+  if (!running && config.url.includes('/pending:')) {
+    const createId = config.url.split('/pending:')[1];
+    const create = queue.find(e => e.method === 'post' && e.data.clientEntryId === createId && e.state === 'pending');
+    if(create) {
+      if(config.method === 'delete') queue.splice(queue.indexOf(create),1);
+      else { const patch=typeof config.data==='string'?JSON.parse(config.data):config.data; create.data={...create.data,...patch,clientEntryId:createId};delete create.data.operationId;delete create.data.baseRevision;delete create.data.__base; }
+      localStorage.setItem(key,JSON.stringify(queue));window.dispatchEvent(new Event('outbox-changed'));queueMicrotask(processOfflineQueue);return;
+    }
+  }
+  if(config.method !== 'post') {const payload=typeof config.data==='string'?JSON.parse(config.data):config.data||{};config.data={...payload,operationId:payload.operationId||config.queueId};}
+  const previous = [...queue].reverse().find(e => e.url === config.url);
+  if (previous && config.method !== 'post') config.data = {...(typeof config.data === 'string' ? JSON.parse(config.data) : config.data), __after:previous.id};
   if (!queue.some((item) => item.id === config.queueId))
     queue.push({
       id: config.queueId,
@@ -72,6 +88,7 @@ export const addToOfflineQueue = (config) => {
     });
   localStorage.setItem(key, JSON.stringify(queue));
   window.dispatchEvent(new Event("outbox-changed"));
+  queueMicrotask(processOfflineQueue);
 };
 const cacheId = (url, params) =>
   JSON.stringify(["/transactions", "/dashboard", "/summary"].includes(url)
@@ -107,6 +124,7 @@ export async function clearOfflineCache(owner) {
 }
 export const getOutboxStatus = () => ({
   entries: currentOwner() ? read(queueKey(currentOwner()), []) : [],
+  lastSynced: read(`${prefix}${currentOwner()}:lastSynced`, null),
   legacyCount: read("offline_request_queue", []).length,
 });
 export const retryOutbox = () => {
@@ -117,20 +135,35 @@ export const retryOutbox = () => {
     JSON.stringify(
       read(queueKey(user), []).map((e) => ({
         ...e,
-        state: "pending",
-        error: null,
+        state: e.state === "conflict" ? "conflict" : "pending",
+        error: e.state === "conflict" ? e.error : null,
       })),
     ),
   );
   return processOfflineQueue();
 };
-let running = false;
+export let running = false;
+export function resolveOutbox(id, keep, revision) {
+  const key = queueKey(currentOwner());
+  const entries = read(key, []), current = entries.find(e => e.id === id)?.current;
+  localStorage.setItem(key, JSON.stringify(entries.flatMap(e => {
+    if(e.id===id) {const data={...e.data,operationId:crypto.randomUUID(),baseRevision:revision};delete data.__after;return keep ? [{...e,state:'pending',error:null,data}] : [];}
+    if(!keep && e.data?.__after===id) {
+      const data={...e.data,baseRevision:current?.revision};delete data.__after;
+      return [{...e,data,state:current?'pending':'failed',error:current?null:'Cloud entry was deleted. Keep the cloud version to discard this saved change.'}];
+    }
+    return [e];
+  })));
+  window.dispatchEvent(new Event('outbox-changed'));
+  return processOfflineQueue();
+}
 async function sync() {
   if (running || !navigator.onLine) return;
   const owner = currentOwner(),
     token = localStorage.getItem("token");
   if (!owner || !token) return;
   running = true;
+  window.dispatchEvent(new Event("outbox-changed"));
   try {
     const key = queueKey(owner),
       syncApi = axios.create({
@@ -141,17 +174,35 @@ async function sync() {
           "Content-Type": "application/json",
         },
       });
-    for (const req of read(key, []).filter((e) => e.state === "pending")) {
+    const blocked = new Set(read(key, []).filter(e => e.state !== "pending").map(e => e.url));
+    for (const original of read(key, []).filter((e) => e.state === "pending")) {
+      const req = read(key, []).find(e => e.id === original.id);
+      if (!req) continue;
       if (owner !== currentOwner() || token !== localStorage.getItem("token"))
         break;
+      if (blocked.has(req.url)) continue;
       try {
-        await syncApi({ url: req.url, method: req.method, data: req.data });
+        const receiptsKey = `${prefix}${owner}:receipts`;
+        const receipts = read(receiptsKey, {});
+        if (req.data?.__after) {
+          const prior = receipts[req.data.__after];
+          if(!prior) continue;
+          req.data.baseRevision = prior.revision;
+        }
+        const result = await syncApi({ url: req.url, method: req.method, data: req.data });
+        localStorage.setItem(`${prefix}${owner}:lastSynced`, JSON.stringify(Date.now()));
+        localStorage.setItem(receiptsKey, JSON.stringify({...receipts,[req.id]:result.data}));
+        if(req.method === 'post') {
+          const temporary = 'pending:' + req.data.clientEntryId;
+          localStorage.setItem(key, JSON.stringify(read(key, []).map(e => e.url.endsWith('/'+temporary) ? {...e, url:e.url.replace(temporary,result.data._id), data:{...e.data, baseRevision:result.data.revision}} : e)));
+        }
         localStorage.setItem(
           key,
           JSON.stringify(read(key, []).filter((e) => e.id !== req.id)),
         );
         window.dispatchEvent(new Event("finance-synced"));
       } catch (error) {
+        blocked.add(req.url);
         if (
           !error.response ||
           error.response.status >= 500 ||
@@ -165,7 +216,8 @@ async function sync() {
               e.id === req.id
                 ? {
                     ...e,
-                    state: "failed",
+                    state: error.response.status === 409 ? "conflict" : "failed",
+                    current: error.response.data?.current,
                     error:
                       error.response.data?.message ||
                       "Server rejected this entry",

@@ -283,3 +283,10 @@
   .budget-balance-shine { display: none; animation: none; }
   .budget-balance:hover .budget-balance-panel { transform: none; }
 }
+
+.status-toast-host{position:fixed;z-index:100;top:calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 12px);right:max(12px,env(safe-area-inset-right,0px));left:max(12px,env(safe-area-inset-left,0px));max-width:380px;margin-left:auto;pointer-events:none}.status-toast-host .ow-plate{pointer-events:auto}
+@keyframes cloud-upload{0%,100%{transform:translateY(3px);opacity:.4}50%{transform:translateY(-3px);opacity:1}}
+.cloud-upload{animation:cloud-upload 1.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.cloud-upload{animation:none}}
+
+:root{--ow-font-text: 'Inter Tight',system-ui,sans-serif;}

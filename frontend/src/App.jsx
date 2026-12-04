@@ -1,7 +1,8 @@
 import { nativeAvailable } from './services/nativeBridge';
 import { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster, toast } from 'react-hot-toast';
+import { useToaster, toast } from 'react-hot-toast';
+import StatusToaster from './components/common/StatusToaster';
 import { processOfflineQueue } from './services/syncService';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
@@ -18,6 +19,15 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 
+function AppNotifications() {
+  const { toasts, handlers } = useToaster({ duration: 4500 });
+  return <div className="status-toast-host" onMouseEnter={handlers.startPause} onMouseLeave={handlers.endPause}>
+    <StatusToaster showControls={false} accent="#f97316" variant="tinted" max={3}
+      theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'}
+      toasts={toasts.filter(t => t.visible).map(t => ({ id: t.id, kind: t.type === 'error' ? 'error' : t.type === 'success' ? 'success' : 'info', title: typeof t.message === 'string' ? t.message : 'FinKart notification', persist: t.type === 'loading' || t.duration === Infinity }))}
+      onDismiss={t => toast.dismiss(String(t.id))} />
+  </div>;
+}
 function App() {
   const { loading, isAuthenticated } = useAuth();
 
@@ -26,7 +36,7 @@ function App() {
       if (!nativeAvailable()) processOfflineQueue();
     };
     const handleOffline = () => {
-      toast('You are offline. Data will be saved locally.', { icon: '📵', duration: 4000 });
+      window.dispatchEvent(new Event("outbox-changed"));
     };
 
     window.addEventListener('online', handleOnline);
@@ -68,27 +78,7 @@ function App() {
   return (
     <>
       {/* Global Toast Notifications */}
-      <Toaster
-        position="top-right"
-        toastOptions={{
-          duration: 2500,
-          style: {
-            background: 'var(--color-surface-alt)',
-            color: 'var(--color-text)',
-            border: '1px solid var(--color-border)',
-            borderRadius: '8px',
-            fontSize: '13px',
-            padding: '10px 14px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-          },
-          success: {
-            iconTheme: { primary: 'var(--color-accent)', secondary: 'var(--color-surface)' },
-          },
-          error: {
-            iconTheme: { primary: 'var(--color-danger)', secondary: 'var(--color-surface)' },
-          },
-        }}
-      />
+      <AppNotifications />
 
       <Routes>
         {/* Public Routes */}

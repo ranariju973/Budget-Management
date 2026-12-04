@@ -61,6 +61,7 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
       if (path === '/native/logout') { await logout(); data = {}; }
       else if (path === '/native/share') { await Share.share({ message: String(body?.message || '') }); data = {}; }
       else if (path === '/native/status') { data = JSON.parse(await Native.status()); }
+      else if (path === '/native/resolve') { await Native.resolve(body.id, body.keep, String(body.revision || '0')); data = JSON.parse(await Native.status()); }
       else if (path === '/native/retry') { await Native.retry(); data = JSON.parse(await Native.status()); }
       else if (path === '/native/settings') { router.push('/profile'); data = {}; }
       else if (path === '/native/google') {
@@ -81,7 +82,11 @@ export default function SharedDesign({ initialPath }: { initialPath?: string } =
         data = { _id, name, email };
       } else {
         if (!account) throw new Error('Sign in first');
-        if (method === 'POST' && financialPaths[path]) {
+        const parts = path.split('/');
+        if (['PUT','DELETE'].includes(method) && financialPaths['/' + parts[1]] && parts.length === 3) {
+          const key = await Native.enqueueMutation(account.userId, financialPaths['/' + parts[1]], method.toLowerCase(), parts[2], JSON.stringify(body || {}));
+          await refresh(); data = { ...body, _id: parts[2], pending: true, operationId: key };
+        } else if (method === 'POST' && financialPaths[path]) {
           const key = await Native.enqueue(account.userId, financialPaths[path], JSON.stringify(body));
           await refresh();
           data = { ...body, _id: 'pending:' + key, pending: true };

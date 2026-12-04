@@ -76,3 +76,13 @@ The version manifest contains only public release information; no financial reco
 - Turn off networking and save through both the popup and Add. Reopen FinKart, reconnect and verify each entry uploads once. Try a second account while the first has pending entries.
 - Check the ongoing Pause action, lock screen, reboot, and revocation of overlay and notification permissions.
 - Compare the two dashboards after adding income and settling one borrow and one lend. Check theme, reminder, Google sign-in and a group invite.
+
+### Cloud status and offline mutations (1.0.3)
+
+Apply `backend/supabase/migrations/20261204012552_offline_mutations.sql` before deploying the backend. The additive migration preserves existing records and queues. `/api/health` advertises `offline-mutations-v1` once the compatible API is live. Deploy this backend before the shared UI and APK.
+
+Queued updates and deletes carry `operationId` and `baseRevision`. The server atomically checks the revision and records successful results for retry safety. HTTP 409 preserves the local change for explicit review; temporary failures keep the queue. Existing clients without mutation metadata retain their existing API behavior.
+
+The Android SQLite queue retains its existing schema; mutation metadata is added inside its JSON payload, so no destructive migration or reinstall is needed. Unsent creates can be edited/cancelled locally. Changes queued during uploads depend on the preceding operation's confirmed revision. Routine upload status appears in the header cloud control; notifications use the supplied status plates with native safe-area spacing.
+
+Validation: `node --test frontend/checks/*.test.mjs`, `npm --prefix frontend run test:finance`, `npm --prefix backend test`, and mobile lint/typecheck/update tests. Use the same signing certificate and versionCode 4 for release 1.0.3.
